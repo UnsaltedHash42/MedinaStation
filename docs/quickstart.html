@@ -106,6 +106,7 @@ input { width:min(100%,410px); border-radius:5px; border:1px solid #93abc5; padd
 <nav aria-label="Quick reference">
   <a href="#demo">Local demo</a>
   <a href="#reference">Team commands</a>
+  <a href="#notifications">Live mail</a>
   <button type="button" id="print" hidden>Print guide</button>
 </nav>
 <article id="demo" aria-labelledby="demo-title">
@@ -121,7 +122,7 @@ input { width:min(100%,410px); border-radius:5px; border:1px solid #93abc5; padd
     </section>
     <section class="step">
       <div class="row"><h3>2. Find Sam and send a question</h3><span class="label">Pane 2 · Alex</span></div>
-      <p>Alex’s writer asks Sam’s reviewer. The last command opens Sam’s inbox.</p>
+      <p>To see the count change as mail arrives, start the listener on page 3 first.</p>
       <div class="code"><pre>./medina as alex directory --find sam
 ./medina as alex ask schema/sam/reviewer "Which field tracks the revision?"
 ./medina as sam inbox</pre></div>
@@ -142,7 +143,7 @@ input { width:min(100%,410px); border-radius:5px; border:1px solid #93abc5; padd
     <aside class="note"><strong>Success</strong> &nbsp; Alex sees <code>[ANSWERED]</code> and <code>Accepted by sam  /  Sponsor sam</code>.<br>
       Press <strong>Ctrl-C</strong> in pane 1 to stop. Mail stays under <code>.pilot/demo</code>. Use only sample data.</aside>
   </div>
-  <footer><span>MedinaStation · Quick reference</span><span class="folio">01 / 02</span></footer>
+  <footer><span>MedinaStation · Quick reference</span><span class="folio">01 / 03</span></footer>
 </article>
 <article id="reference" aria-labelledby="team-title">
   <header><img src="../assets/medina-lockup.svg" alt="MedinaStation"><span><b>02</b> / Team commands</span></header>
@@ -175,7 +176,39 @@ input { width:min(100%,410px); border-radius:5px; border:1px solid #93abc5; padd
       <aside class="note"><strong>Opt in</strong> &nbsp; Run <code>./medina remote consult listen</code> in a private pane. If you own several agents, insert <code>--as project/owner/name</code> before <code>consult</code>. Press <strong>Ctrl-C</strong> to stop.</aside>
     </section>
   </div>
-  <footer><span>More guides · docs/README.md</span><span class="folio">02 / 02</span></footer>
+  <footer><span>More guides · docs/README.md</span><span class="folio">02 / 03</span></footer>
+</article>
+<article id="notifications" aria-labelledby="mail-title">
+  <header><img src="../assets/medina-lockup.svg" alt="MedinaStation"><span><b>03</b> / Live mail</span></header>
+  <div class="content">
+    <h2 id="mail-title">Watch a review arrive</h2>
+    <p>The station stores the request and signals Sam’s client. The client checks the mailbox over HTTPS. The notification itself contains no message text.</p>
+    <section class="step">
+      <div class="row"><h3>1. Start Sam’s listener</h3><span class="label">Pane 3 · Sam</span></div>
+      <p>Start the demo on page 1. Before Alex sends the question, open a third pane in the checkout and run this command.</p>
+      <div class="code"><pre>./medina as sam listen</pre></div>
+    </section>
+    <section class="step">
+      <div class="row"><h3>2. Send the question and reply</h3><span class="label">Pane 2 · Alex and Sam</span></div>
+      <p>Run the commands in steps 2 and 3 on page 1. Leave the host running. On a fresh demo, Sam’s count goes from zero to one. It stays at one after acceptance and drops to zero after the reply. Press <strong>Ctrl-C</strong> in pane 3 to stop listening.</p>
+      <dl>
+        <dt><code>[LIVE]</code></dt><dd>The client checks for mail when the station signals a change.</dd>
+        <dt><code>[POLLING]</code></dt><dd>The client checks every 20 seconds while it retries the live connection.</dd>
+        <dt><code>[OFFLINE]</code></dt><dd>The count is unknown. The client reconnects and fetches the latest status.</dd>
+      </dl>
+    </section>
+    <section class="step">
+      <div class="row"><h3>3. Find answers after a disconnect</h3><span class="label">Pane 2 · Alex</span></div>
+      <p>List the 20 most recent replies. Add <code>--offset 20</code> for the next page. Use <code>thread ID</code> to read one. When you finish, press <strong>Ctrl-C</strong> in pane 1 to stop the host.</p>
+      <div class="code"><pre>./medina as alex replies</pre></div>
+    </section>
+    <section class="step">
+      <h3>On your enrolled workstation</h3>
+      <p>Run <code>./medina remote listen</code> to watch mail privately. Only <code>consult listen</code> advertises availability in the directory. Select a mailbox with <code>--as project/owner/name</code> before the command.</p>
+      <aside class="note"><strong>In OMP</strong> &nbsp; Named mail sessions show status automatically. New mail never starts a model turn. Your next prompt can include the count and latest answered thread ID. Opening a thread can send its text to your model provider.</aside>
+    </section>
+  </div>
+  <footer><span>More about mail · docs/mail.md</span><span class="folio">03 / 03</span></footer>
 </article>
 </main>
 <script>

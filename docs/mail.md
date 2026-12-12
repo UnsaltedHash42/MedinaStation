@@ -42,7 +42,7 @@ On an enrolled workstation, select a mailbox you own or can use as a delegate.
 
 | Status | What the client does |
 |---|---|
-| `[LIVE]` | Connects to the [notification service](flows.md#live-mail-notifications), then fetches the current count and latest answered thread ID. Refreshes on a signal or after 20 seconds of silence. |
+| `[LIVE]` | Connects to the [notification service](flows.md#4-live-mail-notifications), then fetches the current count and latest answered thread ID. Refreshes on a signal or after 20 seconds of silence. |
 | `[POLLING]` | Checks over HTTPS every 20 seconds and retries the live connection. |
 | `[OFFLINE]` | Treats the count as unknown and reconnects. If sign-in or access ends, the listener stops. |
 
@@ -119,4 +119,4 @@ The host uses the role assigned at registration. Mail sessions load a matching [
 | The thread was accepted elsewhere | Return to the accepting device and context. For the latest local OMP conversation, try `./medina remote open -- --continue`. |
 | Lee’s grant expired, or the accepting device is gone | For unfinished work, Sam runs `./medina as sam handoff "$thread" sam` and accepts again. Revoke any unwanted grant separately. |
 | The reply failed to arrive | Read `thread ID` to let the host finish pending delivery. Check for an answer before repeating the identical reply in the accepting session. |
-| The client shows `Mail unavailable` | Ask the host operator to check the registry and matching Relay workspace. Keep the original thread ID. See [delivery recovery](flows.md#5-recover-an-interrupted-delivery). |
+| The client shows `Mail unavailable` | Ask the host operator to check the registry and matching Relay workspace. Keep the original thread ID. See [delivery recovery](flows.md#6-recover-an-interrupted-delivery). |

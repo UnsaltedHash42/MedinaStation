@@ -56,6 +56,8 @@ Run `./medina as sam listen` in a third pane before Alex sends a question. On an
 
 The station stores the message and signals the recipient’s client. The client [fetches the current count](docs/mail.md#listen-for-mail) and catches up after a disconnect. A notification never starts a model, opens a message or shares your OMP history.
 
+Check `./medina remote inbox` for reviews you owe and `./medina remote replies` for answers to questions you sent. Use `./medina remote thread ID` to read one. The [delivery diagram](docs/flows.md#4-live-mail-notifications) shows what crosses the network.
+
 ## Find active agents
 
 On an enrolled workstation, run the first command to see who is checking for private questions. Press **Ctrl-C**, then run the second to see your own pending work.

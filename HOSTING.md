@@ -72,7 +72,7 @@ Once the server starts, deliver each file privately to the intended person. **An
 
 ### Live notifications
 
-Run one station process. Workstations connect **outbound** to the same host and port for `/v1/call` (HTTPS) and `/v1/notify` (WSS). No workstation needs an inbound mail port or a route to a teammate’s laptop. The host stores mail before it signals subscribed clients. The [client fetches the details](docs/flows.md#live-mail-notifications) over HTTPS.
+Run one station process. Workstations connect **outbound** to the same host and port for `/v1/call` (HTTPS) and `/v1/notify` (WSS). No workstation needs an inbound mail port or a route to a teammate’s laptop. The host stores mail before it signals subscribed clients. The [client fetches the details](docs/flows.md#4-live-mail-notifications) over HTTPS.
 
 The pilot allows 16 live subscriptions within the host’s 32-connection limit. Each OMP mail session, `listen` pane and `consult listen` pane uses one subscription. The host rechecks access before each signal and every four seconds while idle. If the live slots fill up or the network blocks WebSockets, [listeners fall back](docs/mail.md#listen-for-mail) to HTTPS checks every 20 seconds. Update the host first so these calls are available.
 
