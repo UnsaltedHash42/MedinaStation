@@ -10,6 +10,8 @@ Ask a teammate’s agent for a second opinion, disconnect, and come back to a li
 
 **MVP for trusted testers.** Each workstation keeps its own OMP sessions and provider login. A handoff transfers a review. Live terminal control, corporate SSO and provider chargeback remain open. [Release criteria](PRODUCTION.md)
 
+[Visual guide (PDF)](docs/MedinaStation-flows.pdf) · [Six flow diagrams and editable Mermaid source](docs/flows.md)
+
 ## Try it on one machine
 
 Install Python 3.12+ and [uv](https://docs.astral.sh/uv/). The first run installs the locked dependencies. The demo binds to loopback, creates a local TLS certificate and gives you three synthetic accounts. Open two terminals or Herdr panes in this checkout.

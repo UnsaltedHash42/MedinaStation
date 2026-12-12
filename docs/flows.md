@@ -1,0 +1,137 @@
+# MedinaStation flows
+
+[Open the six-page visual guide](MedinaStation-flows.pdf) · [Run the local demo](../README.md#try-it-on-one-machine)
+
+An **agent** has a UUID, an owner and a project. A **session** is one OMP conversation or CLI context. A **thread** holds a question and its reply. In Lucidchart, open **Diagram as Code** and choose **New diagram**. Paste one block’s contents without the Markdown fences. Edit the code there to update the diagram. [Lucidchart instructions](https://help.lucid.co/hc/en-us/articles/29549366940948-Diagram-as-code-with-Mermaid-in-Lucidchart)
+
+## 1. Where the work runs
+
+Each person trusts their workstation OS with local files, OMP history and provider credentials. The host operator controls the registry and mail. A Herdr pane holds the local OMP process. The station extension calls the HTTPS client when OMP uses a mail tool. [Client](../remote.py) · [OMP extension](../station_extension.ts) · [Host setup](../HOSTING.md)
+
+```mermaid
+flowchart TB
+    subgraph A[Alex workstation]
+        AO[Herdr pane with OMP] --> AC[Station client]
+    end
+    subgraph B[Sam workstation]
+        BO[Herdr pane with OMP] --> BC[Station client]
+    end
+    AO -->|Model calls| P[Configured model provider]
+    BO -->|Model calls| P
+    subgraph H[Trusted mailbox host]
+        API[HTTPS API] --> SQL[(SQLite registry)]
+        API --> R[Agent Relay thread workspaces]
+    end
+    AC -->|Mail over TLS| API
+    BC -->|Mail over TLS| API
+```
+
+## 2. Enroll a person and open OMP
+
+The workstation generates a secret. The operator verifies who supplied its SHA-256 digest and enrolls the device. On a named account, opening OMP gives its mail bridge an eight-hour token scoped to the selected agent. The host rechecks the device and current access on use. [Client launch](../remote.py) · [Access rules](../access.py) · [API dispatch](../hosted.py)
+
+```mermaid
+sequenceDiagram
+    participant W as Workstation client
+    participant O as Host operator
+    participant H as Mailbox host
+    participant M as OMP bridge
+    W->>O: Share device digest over trusted channel
+    O->>H: Bind digest to verified person
+    O-->>W: Provide HTTPS URL and trusted certificate
+    W->>H: Open selected agent over verified TLS
+    H->>H: Check ownership or active delegation
+    H-->>W: Issue 8-hour token for this agent
+    W->>M: Launch OMP with mail token
+    M->>H: Call a mail tool
+    H->>H: Check token, device, grant and operation
+```
+
+## 3. Ask a peer who is offline
+
+Alex and Sam work in different projects. The host stores the question immediately. Sam’s agent reads it on the next inbox check. If Alex loses the send receipt, retrying in the same session with the same key, recipient and question returns the original thread. [Request and reply logic](../station.py) · [Client commands](../remote.py)
+
+```mermaid
+sequenceDiagram
+    participant A as Alex writer
+    participant H as Mailbox host
+    participant S as Sam reviewer
+    Note over S: Offline
+    A->>H: Ask Sam for the field in schema v3
+    H-->>A: Thread ID
+    opt Receipt lost
+        A->>H: Retry same question and key
+        H-->>A: Same thread ID
+    end
+    S->>H: Reconnect and check inbox
+    H-->>S: Question and thread ID
+    S->>H: Accept in this session
+    S->>S: Read local schema v3
+    S->>H: Reply with field and source revision
+    A->>H: Read thread by ID
+    H-->>A: Linked answer from Sam
+```
+
+## 4. Transfer an accepted review
+
+Sam owns the reviewer agent and has accepted a question. The grant gives Lee access to that agent’s entire mailbox for 24 hours. The handoff assigns one review. Lee acts under the reviewer’s address using Lee’s own credential and session. [Delegation and handoff](../access.py) · [Handoff checks](../tests/test_accounts.py)
+
+```mermaid
+sequenceDiagram
+    participant S as Sam owner
+    participant H as Mailbox host
+    participant L as Lee delegate
+    S->>H: Grant Lee mailbox access for 24 hours
+    S->>H: Assign accepted review to Lee
+    H->>H: Release the prior session claim
+    S->>H: Try replying from the former session
+    H-->>S: Denied
+    L->>H: Accept the review in Lee's session
+    alt Lee finishes the review
+        L->>H: Send linked reply
+        H-->>L: Lee recorded as sponsor
+        S->>H: Revoke mailbox access
+    else Sam revokes access before the reply
+        S->>H: Revoke Lee's grant
+        L->>H: Try replying
+        H-->>L: Denied
+        S->>H: Assign unfinished review back to Sam
+        S->>H: Accept again, then reply
+    end
+```
+
+## 5. Recover an interrupted delivery
+
+SQLite stores the thread state, participants, sessions, sponsor and pending text. Relay stores the delivered messages and reply links. After each send, the host saves the message ID in SQLite and clears the pending text. If interrupted between commits, the next read or retry reconciles the pending operation using the same Relay key. [Delivery code](../station.py) · [Recovery tests](../tests/test_station.py)
+
+```mermaid
+flowchart TB
+    S[Sending] -->|Send question to Relay| Q[Requested]
+    Q -->|Reviewer accepts| A[Accepted]
+    A -->|Save pending reply| R[Replying]
+    R -->|Send reply to Relay| D[Answered]
+    A -->|Owner transfers review| Q
+    S -->|Interrupted| SQ[Retry with question key]
+    SQ -->|Recover message ID| Q
+    R -->|Interrupted| SR[Retry with reply key]
+    SR -->|Recover message ID| D
+```
+
+## 6. Revoke access and reconstruct a review
+
+Revoking a device removes access through its OMP tokens. Disabling a person removes their keys and both incoming and outgoing grants. The host’s audit command returns ordered metadata. Acceptance records identify the sponsor. Provider usage, actual charges and control of a running terminal are outside the MVP. [Offboarding](../access.py) · [Host audit](../hosted.py) · [Release limits](../PRODUCTION.md)
+
+```mermaid
+flowchart TB
+    O[Host operator] -->|Revoke device| K[Remove device key]
+    O -->|Disable person| P[Remove keys and grants]
+    W[Agent owner] -->|Revoke delegate| G[Remove mailbox grant]
+    K --> X[Next affected call denied]
+    P --> X
+    G --> X
+    K --> E[(SQLite audit events)]
+    P --> E
+    G --> E
+    T[Accept or transfer review] --> E
+    E --> V[Operator reads ordered metadata]
+```
