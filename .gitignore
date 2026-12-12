@@ -1,0 +1,10 @@
+.pilot/
+.venv/
+.medinastation/
+__pycache__/
+.env
+*.key
+*.pem
+*.crt
+*.db
+*.db-*

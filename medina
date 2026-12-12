@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+umask 077
+src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+export UV_PROJECT_ENVIRONMENT="$src/.pilot/medina-venv"
+case "${1-}" in
+    -h|--help|"")
+        cat <<'HELP'
+MedinaStation   /   OMP and Herdr
+
+  ./medina demo                       Start a local three-account HTTPS demo
+  ./medina as alex|sam|lee COMMAND    Act as a demo account
+  ./medina remote --help              Use a workstation account
+  ./medina host --help                Serve a registry or manage accounts
+
+Local development and host administration
+HELP
+        set -- --help
+        module=medina_cli ;;
+    demo|host|remote|as)
+        case "$1" in
+            demo) module=demo ;;
+            host) module=hosted ;;
+            remote) module=remote ;;
+            as)
+                case "${2-}" in
+                    alex|sam|lee) export MEDINA_CLIENT="$src/.pilot/demo/$2" ;;
+                    *) echo "Usage: ./medina as {alex|sam|lee} COMMAND" >&2; exit 2 ;;
+                esac
+                shift
+                module=remote ;;
+        esac
+        shift ;;
+    *) module=medina_cli ;;
+esac
+exec uv run --locked --project "$src" python -B "$src/$module.py" "$@"

@@ -1,0 +1,198 @@
+"""Serve a MedinaStation mailbox or manage local accounts on its host."""
+
+import argparse
+import hashlib
+import json
+import logging
+import os
+import re
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+
+import uvicorn
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from access import (
+    UnknownCredential,
+    authenticate,
+    authorized,
+    delegation,
+    disable,
+    handoff,
+    issue_mail_token,
+    provision,
+    revoke,
+)
+from medina_cli import tool
+from station import Station, string
+
+
+def grant(root: Path, address: str, digest: str) -> None:
+    provision(root, digest, address=address)
+
+
+def dispatch(root: Path, token: str, data: dict) -> tuple[int, object]:
+    workload = token.startswith("mail_")
+    if not re.fullmatch("(?:mail_)?[a-f0-9]{64}", token):
+        return 401, {"error": "Authentication required"}
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    s = Station(root, initialize=False)
+    with closing(s.db):
+        op = data.get("op")
+        address = data.get("address")
+        if address is not None:
+            address = string(address, "address", 98)
+        if workload and op not in ("directory", "thread", "inbox", "request", "accept", "reply"):
+            raise PermissionError("OMP credentials allow mail operations only")
+        if op == "mine":
+            key = s.db.execute(
+                "SELECT person FROM person_keys WHERE digest=?", (digest,)
+            ).fetchone()
+            if key:
+                return 200, authorized(s, key["person"])
+        actor, device = authenticate(s, digest, address, workload=workload)
+        s.principal = actor["principal"]
+        address = actor["address"]
+
+        def check_access() -> None:
+            current, active_device = authenticate(s, digest, address, workload=workload)
+            if current != actor or active_device != device:
+                raise PermissionError("Access changed during the request")
+
+        s.check_access = check_access
+        if op == "mine":
+            return 200, [actor]
+        if op == "whoami":
+            return 200, actor
+        if op == "open_omp":
+            return 200, issue_mail_token(s, actor, device)
+        if op == "board":
+            return 200, {"actor": actor, "requests": s.reviews(address)}
+        args = data.get("args", {})
+        if not isinstance(args, dict) or any(not isinstance(value, str) for value in args.values()):
+            raise TypeError("Expected a tool argument object with string values")
+        if op in ("delegate", "undelegate", "delegates"):
+            return 200, delegation(s, actor, op, args)
+        if op not in ("directory", "inbox", "thread", "request", "accept", "reply", "handoff"):
+            return 400, {"error": "Unknown operation"}
+        # Preserve pre-MVP session IDs for existing single-agent clients.
+        prefix = actor["id"] + "/"
+        if device:
+            prefix += device + "/"
+        if workload:
+            prefix += "omp/"
+        raw_session = string(data.get("session"), "session", 160 - len(prefix))
+        if "/" in raw_session or not raw_session.isprintable():
+            raise ValueError("Invalid client session label")
+        session = prefix + raw_session
+        if op == "handoff":
+            return 200, handoff(s, actor, session, args)
+        return 200, tool(s, address, session, op, args)
+
+
+def app(root: Path) -> Starlette:
+    station = Station(root, initialize=False)
+    with closing(station.db):
+        tables = {
+            row["name"]
+            for row in station.db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        missing = {"agents", "sessions", "requests", "client_keys"} - tables
+        if missing:
+            raise RuntimeError(
+                "Incomplete hosted registry; missing tables: " + ", ".join(sorted(missing))
+            )
+
+        station.upgrade()
+
+    async def call(request: Request) -> JSONResponse:
+        auth = request.headers.get("authorization", "")
+        if not auth.startswith("Bearer "):
+            return JSONResponse({"error": "Authentication required"}, status_code=401)
+        body = bytearray()
+        async for part in request.stream():
+            if len(body) + len(part) > 32768:
+                return JSONResponse({"error": "Request too large"}, status_code=413)
+            body.extend(part)
+        try:
+            data = json.loads(body)
+            if not isinstance(data, dict):
+                raise TypeError("Expected a JSON object")
+            code, result = await run_in_threadpool(dispatch, root, auth[7:], data)
+        except UnknownCredential as exc:
+            return JSONResponse({"error": str(exc)}, status_code=401)
+        except PermissionError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=403)
+        except sqlite3.OperationalError as exc:
+            logging.getLogger(__name__).error(
+                "Mailbox storage unavailable (%s)", getattr(exc, "sqlite_errorname", "SQLITE_ERROR")
+            )
+            return JSONResponse({"error": "Mailbox storage unavailable"}, status_code=503)
+        except (KeyError, ValueError, TypeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return JSONResponse(result, status_code=code)
+
+    return Starlette(routes=[Route("/v1/call", call, methods=["POST"])])
+
+
+def main() -> None:
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state", type=Path, required=True)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    single = sub.add_parser("grant", help="enroll a legacy single-agent credential")
+    single.add_argument("address")
+    single.add_argument("digest")
+    person = sub.add_parser("enroll", help="bind a workstation digest to a named owner")
+    person.add_argument("person")
+    person.add_argument("digest")
+    sub.add_parser("revoke", help="remove one credential").add_argument("digest")
+    sub.add_parser("disable", help="offboard an account and remove all its access").add_argument(
+        "person"
+    )
+    sub.add_parser("audit", help="print action metadata in sequence order")
+    srv = sub.add_parser("serve")
+    srv.add_argument("--bind", required=True)
+    srv.add_argument("--port", type=int, default=8476)
+    srv.add_argument("--cert", required=True)
+    srv.add_argument("--key", required=True)
+    args = parser.parse_args()
+    if args.cmd == "grant":
+        grant(args.state, args.address, args.digest)
+    elif args.cmd == "enroll":
+        provision(args.state, args.digest, person=args.person)
+    elif args.cmd in ("disable", "revoke", "audit"):
+        station = Station(args.state, initialize=False)
+        with closing(station.db):
+            station.upgrade()
+            if args.cmd == "disable":
+                disable(station, args.person)
+            elif args.cmd == "revoke":
+                revoke(station, args.digest)
+            else:
+                for row in station.db.execute("SELECT * FROM events ORDER BY seq"):
+                    print(json.dumps(dict(row)))
+    else:
+        uvicorn.run(
+            app(args.state),
+            host=args.bind,
+            port=args.port,
+            ssl_certfile=args.cert,
+            ssl_keyfile=args.key,
+            access_log=False,
+            proxy_headers=False,
+            limit_concurrency=32,
+        )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, ValueError, sqlite3.Error, OSError) as error:
+        sys.exit(str(error))

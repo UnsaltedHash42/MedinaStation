@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+umask 077
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+state="$root/.pilot"
+pin=6c8da5be385db783bec4414e22d7b82816076974
+extension="$state/omp-peers"
+if [ ! -d "$extension/.git" ]; then
+    mkdir -p "$state"
+    git clone --no-checkout https://github.com/nikkoxgonzales/omp-peers.git "$extension"
+    git -C "$extension" checkout --detach "$pin"
+fi
+if [ "$(git -C "$extension" rev-parse HEAD)" != "$pin" ] || [ -n "$(git -C "$extension" status --porcelain -- dist)" ]; then
+    echo 'The extension differs from the tested revision.' >&2
+    exit 1
+fi
+mkdir -p "$state/workspace" "$state/registry"
+export OMP_PEERS_DIR="$state/registry"
+cd "$state/workspace"
+exec omp --profile personal-peer-pilot --no-extensions -e "$extension/dist/extension.js" "$@"

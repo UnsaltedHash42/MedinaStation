@@ -1,0 +1,99 @@
+"""Start three synthetic accounts on a loopback-only MedinaStation host."""
+
+import argparse
+import ipaddress
+import os
+import socket
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import uvicorn
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+
+from access import provision
+from hosted import app
+from remote import ART, enrollment_digest
+from station import Station
+
+DEMO = Path(__file__).resolve().parent / ".pilot" / "demo"
+ACCOUNTS = {
+    "docs/alex/writer": "Writer",
+    "schema/sam/reviewer": "Reviewer",
+    "release/lee/scribe": "Scribe",
+}
+
+
+def certificate(host: str) -> tuple[bytes, bytes]:
+    key = ec.generate_private_key(ec.SECP256R1())
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(subject)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=1))
+        .not_valid_after(now + timedelta(days=7))
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(host))]),
+            critical=False,
+        )
+        .sign(key, hashes.SHA256())
+    )
+    return cert.public_bytes(serialization.Encoding.PEM), key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+
+
+def prepare(root: Path, host: str, port: int) -> None:
+    root.mkdir(parents=True, mode=0o700, exist_ok=True)
+    cert, key = certificate(host)
+    (root / "server.crt").write_bytes(cert)
+    (root / "server.key").write_bytes(key)
+    station = Station(root / "registry")
+    with closing(station.db):
+        for address, role in ACCOUNTS.items():
+            person = station.register(address, role)["owner"]
+            client = root / person
+            provision(station.root, enrollment_digest(client), person=person)
+            (client / "server.crt").write_bytes(cert)
+            (client / "endpoint").write_text(f"https://{host}:{port}\n")
+
+
+def main() -> None:
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=9476)
+    args = parser.parse_args()
+    # Bind before refreshing trust files so a second start cannot break a running demo.
+    with socket.create_server(("127.0.0.1", args.port)) as sock:
+        host, port = sock.getsockname()
+        prepare(DEMO, host, port)
+        print(ART.read_text(encoding="ascii"))
+        print(f"Local demo on https://{host}:{port}  |  Ctrl-C stops the host\n")
+        print("In another pane, try")
+        print('  ./medina as alex ask schema/sam/reviewer "Which field tracks the revision?"')
+        print("  ./medina as sam inbox")
+        print("  ./medina as alex team --watch\n", flush=True)
+        server = uvicorn.Server(
+            uvicorn.Config(
+                app(DEMO / "registry"),
+                ssl_certfile=str(DEMO / "server.crt"),
+                ssl_keyfile=str(DEMO / "server.key"),
+                proxy_headers=False,
+                access_log=False,
+            )
+        )
+        server.run(sockets=[sock])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        raise SystemExit(str(error)) from error
