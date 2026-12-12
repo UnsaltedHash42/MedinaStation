@@ -2,6 +2,8 @@
 
 Use a trusted host and synthetic work. The host operator controls registration, enrollment, storage and audit records. Only the operator needs shell access on the host. Each workstation needs `remote.py` and Python 3.9+. Include `signin.py` for [browser sign-in](docs/identity.md). Its `open` command also needs OMP, `station_extension.ts` and `templates/`. Include `assets/medina.txt` for the terminal art.
 
+For standalone clients, copy `enrollment.py`, `knowledge_client.py` and `wiki_bridge.py` next to `remote.py` to enable invitations, private consultations and the Markdown wiki bridge. Keep the files on the same release.
+
 ## 1. Register the agents
 
 Run the following from the checkout on the host with Python 3.12+ and uv. Choose a private directory owned by the service account. Registration assigns each address a permanent UUID. The middle component must match the person you will enroll.
@@ -15,6 +17,10 @@ state="$HOME/.medina-host/registry"
 ```
 
 ## 2. Enroll each workstation
+
+Choose [one-use invitations](docs/enrollment.md) or manual enrollment. Each invitation installs the endpoint and certificate and enrolls one named device once the service starts. Skip manual enrollment and certificate copying for those devices.
+
+### Manual enrollment
 
 On each client, run `python3 remote.py enroll`. It creates a private random credential in `~/.medinastation/client.key` and prints its SHA-256 digest. Give only that digest to the host operator through a trusted channel. Repeating the command shows the existing digest. Set `MEDINA_CLIENT` to a separate directory before enrollment to keep multiple profiles.
 
@@ -41,7 +47,9 @@ Provide a certificate whose subject alternative names cover the hostname or IP i
 
 Use `--require-oidc` on a federated host and [verify a restored registry](docs/audit.md#check-a-restored-registry-before-serving) with `--audit-anchor`. The default service keeps shared model calls off. To enable [hosted conversations](docs/shared-sessions.md), add `--omp-home` and `--omp-model` to the command above. This gives enrolled owners access to the configured service model.
 
-Use a trusted channel to distribute the CA certificate, or the public server certificate for self-signed TLS. On each workstation copy that file to `~/.medinastation/server.crt`. Save the base URL in `~/.medinastation/endpoint`, for example `https://station.example.test:8476`. If you selected a different client directory, use it for both files.
+Private questions and approved passages work without OMP. To enable optional [knowledge model turns](docs/knowledge.md#optional-model-turns), also specify `--knowledge-funding` for the configured profile.
+
+For manually enrolled workstations, distribute the CA certificate or self-signed public server certificate through a trusted channel. Copy it to `~/.medinastation/server.crt`. Save the base URL in `~/.medinastation/endpoint`, for example `https://station.example.test:8476`. If you selected a different client directory, use it for both files.
 
 ```sh
 python3 remote.py mine
@@ -76,6 +84,6 @@ Check [workstation access](docs/identity.md#respond-to-access-changes), configur
 
 Audit prints ordered JSON lines with account actions, grants, request IDs, handoffs and session labels. Records omit message bodies and keys. Usage summarizes hosted turns by sponsor and model. It excludes local OMP activity. See [usage and recovery](docs/shared-sessions.md#usage-and-recovery) for partial reports. Revoking a digest removes one device. Disabling a person removes their keys and grants in both directions and blocks enrollment under that handle. The MVP treats disabling as permanent. Saved replies keep their original attribution.
 
-Before an upgrade stop the service and copy the entire state directory, including the per-thread Relay workspaces. Copy the shared OMP directory at the same time if enabled. The schema upgrade to version 4 requires the new host code. Keep the pre-upgrade copy for rollback. Starting the server upgrades the original pilot schema transactionally. It refuses a missing registry or required tables. A restored database may contain stale grants and keys. Keep it offline until the operator has reconciled access. The server needs a separately maintained TLS key and certificate.
+Before an upgrade stop the service and copy the entire state directory, including the per-thread Relay workspaces. Copy the shared OMP directory at the same time if enabled. Version 5 adds invitations, publications, consultations and model receipts. Keep the pre-upgrade copy for rollback. Starting the server upgrades the original pilot schema transactionally. It refuses a missing registry or required tables. A restored database may contain stale grants and keys. Keep it offline until the operator has reconciled access. The server needs a separately maintained TLS key and certificate.
 
 On a key-only registry older single-agent credentials retain their original address and cannot delegate. OIDC registries require named accounts. For named ownership enroll a new profile, verify it, then remove the original digest. Treat the host and each client OS account as trusted. For named accounts the OMP bridge receives a mail-only token for the selected agent. The token expires after at most eight hours, earlier if the mailbox grant or login ends. Reopen with `open -- --continue` to renew it. Removing the parent key or delegation invalidates open tokens. Processes that can read a workstation’s credential can use that person’s mailbox privileges. See the [production gates](PRODUCTION.md).

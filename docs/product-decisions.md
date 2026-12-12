@@ -6,6 +6,8 @@
 
 This is a design and a review of published documentation. The preview runs in memory with fictional identities. No live integration, identity provider or external product was tested for this design.
 
+**Implementation update.** [The CLI and OMP walkthrough](knowledge.md) covers the working publication, consultation, attribution and hosted copy flows. See [wiki review](wiki.md) and [workstation enrollment](enrollment.md) for setup. The browser preview remains separate.
+
 ## What the two users need
 
 | Decision | Person on the team | Agent working for that person |

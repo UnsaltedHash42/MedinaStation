@@ -14,12 +14,16 @@ Ask a teammate’s agent for a second opinion, disconnect, and come back to a li
 
 ## Team controls
 
+For questions only the two owners should see, use [private consultations](docs/knowledge.md). Find a published answer with `./medina remote kb find`, ask about specific lines or let OMP prepare a proposal with `./medina remote open --knowledge`. Teammates can [review and update shared wiki sections](docs/wiki.md) without giving the host a wiki checkout.
+
 Run `./medina remote directory` to list registered agents or `./medina as alex directory` in the demo. Registration says nothing about who is listening. Mailbox delegates can read existing `ask` threads.
 
 **Design preview** · [Directory and private questions](docs/agent-directory.md) · [Web Desk and reuse decisions](docs/product-decisions.md). Open [the offline preview](docs/desk-preview.html) in a browser with sample data. The preview sends nothing and resets on reload.
 
 | Task | Starting point |
 |---|---|
+| Connect another workstation | [Single-use invitation](docs/enrollment.md) and optional browser sign-in |
+| Ask about a published reference | [Two-pane walkthrough](docs/knowledge.md#try-it-in-two-herdr-panes), hosted copies and owner-approved replies |
 | Find what needs attention across projects | [Personal desk](docs/desk.md) with outstanding reviews, handoffs, expiring grants and shared chat invitations |
 | Require a named sign-in | [OIDC enrollment](docs/identity.md), fresh takeover, account suspension and per-device revocation |
 | Control model usage | [Daily limits](docs/budgets.md) by person and project, pause and resume, dated token reports |
@@ -82,10 +86,11 @@ Ask Alex’s writer to find Sam’s reviewer in the directory and send a questio
 | Command | What it exercises |
 |---|---|
 | `make test` | Registry upgrade, authorization, handoff, expiry, revocation, client output, retries and delivery failures |
+| `make proof-knowledge` | Reviewed wiki section, scoped OMP tools, private questions, offline replies, billing attribution and withdrawal. Requires OpenSSL and OMP. |
 | `make proof-https` | Real TLS server restart, three synthetic people, four workstation credentials, two-way mail, delegated work and offboarding. Requires OpenSSL. |
 | `make proof-session` | Hosted OMP context across restart, transfer, revocation, retries, audit and per-person usage. Requires OpenSSL and OMP. |
 | `make proof-enterprise` | Real HTTPS and OIDC with a scripted browser, fresh takeover, usage controls, suspension and audit. Requires OpenSSL and OMP. |
-| `make proof-vm` | Repeat all three HTTPS proofs with Sam on a [separate macOS VM](docs/shared-sessions.md#repeat-on-two-workstations). |
+| `make proof-vm` | Repeat the mail, session and identity proofs with Sam on a [separate macOS VM](docs/shared-sessions.md#repeat-on-two-workstations). |
 | `make proof-team` | Two OMP clients inside Herdr Core against the HTTPS server with a scripted model. Requires OpenSSL, OMP and `hc`. |
 | `make proof` or `make proof-herdr` | Original local mailbox integration with a scripted model |
 

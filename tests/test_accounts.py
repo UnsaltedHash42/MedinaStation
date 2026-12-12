@@ -152,6 +152,12 @@ class AccountTests(NamedProfiles):
         with closing(sqlite3.connect(self.root / "station.db")) as db:
             db.execute("DROP INDEX requests_recipient")
             for table in (
+                "knowledge_turns",
+                "consultations",
+                "knowledge_copies",
+                "knowledge_revisions",
+                "knowledge_packages",
+                "enrollment_invites",
                 "event_hashes",
                 "dispatch_limits",
                 "dispatch_state",

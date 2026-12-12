@@ -19,8 +19,11 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 import budgets
+import consultations
 import desk
+import enrollment
 import identity
+import knowledge
 import ledger
 from access import (
     UnknownCredential,
@@ -45,17 +48,32 @@ def grant(root: Path, address: str, digest: str) -> None:
 def dispatch(
     root: Path, token: str, data: dict, shared: SharedSessions | None = None, ticket: str = ""
 ) -> tuple[int, object]:
-    workload = token.startswith("mail_")
-    if not re.fullmatch("(?:mail_)?[a-f0-9]{64}", token):
+    if token.startswith("invite_") and data.get("op") == "enroll_device":
+        s = Station(root, initialize=False)
+        with closing(s.db):
+            return 200, enrollment.redeem(s, token, data.get("args"))
+    workload = token.startswith(("mail_", "kb_"))
+    if not re.fullmatch("(?:(?:mail|kb)_)?[a-f0-9]{64}", token):
         return 401, {"error": "Authentication required"}
     digest = hashlib.sha256(token.encode()).hexdigest()
     s = Station(root, initialize=False)
     with closing(s.db):
         op = data.get("op")
+        if not isinstance(op, str):
+            raise TypeError("Expected an operation name")
         address = data.get("address")
         if address is not None:
             address = string(address, "address", 98)
-        if workload and op not in ("directory", "thread", "inbox", "request", "accept", "reply"):
+        if token.startswith("kb_") and op not in consultations.AGENT_TOOLS:
+            raise PermissionError("This credential only permits published knowledge and proposals")
+        if token.startswith("mail_") and op not in (
+            "directory",
+            "thread",
+            "inbox",
+            "request",
+            "accept",
+            "reply",
+        ):
             raise PermissionError("OMP credentials allow mail operations only")
         args = data.get("args", {})
         if not isinstance(args, dict) or any(not isinstance(value, str) for value in args.values()):
@@ -100,6 +118,12 @@ def dispatch(
                 raise PermissionError("Access changed during the request")
 
         s.check_access = check_access
+        if op == "open_knowledge":
+            return 200, issue_mail_token(s, actor, device, knowledge=True)
+        if op in knowledge.OPERATIONS or op in consultations.OPERATIONS:
+            if actor["access"] != "owner" or not device:
+                raise PermissionError("Select an agent you own")
+            return 200, consultations.call(s, actor, op, args, shared, workload=workload)
         if op == "mine":
             return 200, [actor]
         if op == "whoami":
@@ -133,6 +157,7 @@ def app(
     *,
     require_oidc: bool = False,
     audit_anchor: Path | None = None,
+    knowledge_funding: str | None = None,
 ) -> Starlette:
     station = Station(root, initialize=False)
     with closing(station.db):
@@ -156,7 +181,7 @@ def app(
             if audit_anchor is not None:
                 ledger.verify(station.db, ledger.load_checkpoint(audit_anchor))
 
-    shared = SharedSessions(root, runner)
+    shared = SharedSessions(root, runner, knowledge_funding=knowledge_funding)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -191,7 +216,9 @@ def app(
                 "Mailbox storage unavailable (%s)", getattr(exc, "sqlite_errorname", "SQLITE_ERROR")
             )
             return JSONResponse({"error": "Mailbox storage unavailable"}, status_code=503)
-        except (KeyError, ValueError, TypeError) as exc:
+        except KeyError:
+            return JSONResponse({"error": "Missing required field"}, status_code=400)
+        except (ValueError, TypeError) as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         return JSONResponse(result, status_code=code, headers={"Cache-Control": "no-store"})
 
@@ -203,10 +230,17 @@ def add_omp_options(parser: argparse.ArgumentParser) -> None:
         "--omp-home", type=Path, help="private host directory for shared conversations"
     )
     parser.add_argument("--omp-model", help="explicit OMP provider/model for shared conversations")
+    parser.add_argument(
+        "--knowledge-funding",
+        choices=consultations.FUNDING,
+        help="opt in to owner-approved knowledge turns with the host OMP profile",
+    )
 
 
 def shared_runner(args: argparse.Namespace) -> Runner | None:
     if args.omp_home is None and args.omp_model is None:
+        if args.knowledge_funding:
+            raise ValueError("Knowledge turns require --omp-home and --omp-model")
         return None
     if not args.omp_home or not args.omp_model:
         raise ValueError("Supply both --omp-home and --omp-model to enable shared conversations")
@@ -233,6 +267,7 @@ def main() -> None:
     sub.add_parser("audit", help="print action metadata in sequence order")
     sub.add_parser("usage", help="summarize hosted OMP usage by sponsor and model")
     budgets.add_commands(sub)
+    enrollment.add_commands(sub)
     identity.add_commands(sub)
     ledger.add_commands(sub)
     srv = sub.add_parser("serve")
@@ -258,6 +293,8 @@ def main() -> None:
             station.upgrade()
             if args.cmd == "budget":
                 budgets.run_command(station, args)
+            elif args.cmd == "invite":
+                enrollment.run_command(station, args)
             elif args.cmd == "identity":
                 identity.run_command(station, args)
             elif args.cmd.startswith("audit-"):
@@ -281,6 +318,7 @@ def main() -> None:
                 shared_runner(args),
                 require_oidc=args.require_oidc,
                 audit_anchor=args.audit_anchor,
+                knowledge_funding=args.knowledge_funding,
             ),
             host=args.bind,
             port=args.port,

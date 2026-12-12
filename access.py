@@ -123,10 +123,14 @@ def authorized(s: Station, person: str, address: str | None = None) -> list[dict
     return [dict(row) for row in rows]
 
 
-def issue_mail_token(s: Station, actor: dict, device: str | None) -> dict:
+def issue_mail_token(
+    s: Station, actor: dict, device: str | None, *, knowledge: bool = False
+) -> dict:
     if not device:
         raise PermissionError("A named workstation is required")
-    token = "mail_" + secrets.token_hex(32)
+    if knowledge and actor["access"] != "owner":
+        raise PermissionError("Knowledge access requires a named owner")
+    token = ("kb_" if knowledge else "mail_") + secrets.token_hex(32)
     with s.transaction():
         s.db.execute("DELETE FROM mail_tokens WHERE expires_at<=CURRENT_TIMESTAMP")
         s.db.execute(
@@ -144,7 +148,7 @@ def issue_mail_token(s: Station, actor: dict, device: str | None) -> dict:
                 actor["principal"],
             ),
         )
-        s.record("open_omp", actor["address"])
+        s.record("open_knowledge" if knowledge else "open_omp", actor["address"])
     return {"token": token}
 
 

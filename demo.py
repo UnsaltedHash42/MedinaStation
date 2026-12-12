@@ -86,7 +86,7 @@ def main() -> None:
         print("  ./medina as alex team --watch\n", flush=True)
         server = uvicorn.Server(
             uvicorn.Config(
-                app(DEMO / "registry", runner),
+                app(DEMO / "registry", runner, knowledge_funding=args.knowledge_funding),
                 ssl_certfile=str(DEMO / "server.crt"),
                 ssl_keyfile=str(DEMO / "server.key"),
                 proxy_headers=False,

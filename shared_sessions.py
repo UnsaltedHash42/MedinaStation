@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
 
+import consultations
 import identity
 from access import authorized, checked_handle
 from budgets import check_dispatch
@@ -149,9 +150,16 @@ def _change_control(s: Station, device: str, item: dict, op: str, args: dict) ->
 
 
 class SharedSessions:
-    def __init__(self, root: Path, runner: Runner | None) -> None:
+    def __init__(
+        self, root: Path, runner: Runner | None, *, knowledge_funding: str | None = None
+    ) -> None:
         self.root = root
         self.runner = runner
+        if knowledge_funding is not None and (
+            knowledge_funding not in consultations.FUNDING or runner is None
+        ):
+            raise ValueError("Knowledge model turns require host funding and an OMP profile")
+        self.knowledge_funding = knowledge_funding
         self.pool: ThreadPoolExecutor | None = None
 
     @contextmanager
@@ -164,6 +172,7 @@ class SharedSessions:
                 raise RuntimeError("This registry is already being served") from exc
             s = Station(self.root, initialize=False)
             with closing(s.db), s.transaction():
+                consultations.recover(s)
                 for row in s.db.execute(
                     "SELECT id FROM shared_turns WHERE status='running'"
                 ).fetchall():
@@ -243,12 +252,7 @@ class SharedSessions:
             if item["omp_id"] and not binding["checkpoint"]:
                 raise SessionConflict("Missing conversation checkpoint")
             accepted_at = check_dispatch(s, item["address"])
-            if (
-                s.db.execute("SELECT count(*) FROM shared_turns WHERE status='running'").fetchone()[
-                    0
-                ]
-                >= MAX_ACTIVE
-            ):
+            if consultations.running(s) >= MAX_ACTIVE:
                 raise SessionConflict("Shared OMP workers are busy")
             turn_id = str(uuid4())
             s.db.execute(

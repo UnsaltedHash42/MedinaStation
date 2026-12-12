@@ -120,6 +120,12 @@ class SharedOMP:
     def _profile(self, path: Path) -> str:
         return hashlib.sha256(self.model.encode() + b"\0" + path.read_bytes()).hexdigest()
 
+    def knowledge_turn(self, prompt: str) -> dict:
+        """Use an empty, disposable OMP history. A consultation can never resume a chat."""
+        text = json.dumps(prompt, ensure_ascii=False).replace("@", r"\u0040")
+        with TemporaryDirectory(prefix="medina-knowledge-") as tmp:
+            return self._turn(Path(tmp) / "turn", text, None, None)
+
     def __call__(
         self, session_id: str, prompt: str, previous_id: str | None, checkpoint: str | None = None
     ) -> dict:

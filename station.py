@@ -55,7 +55,7 @@ class Station:
         """Upgrade older local and hosted registries under the same writer lock."""
         with self.transaction():
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 4:
+            if version > 5:
                 raise RuntimeError("Registry requires a newer MedinaStation version")
             if version == 0:
                 for column in ("requested_by", "accepted_by", "assigned_to"):
@@ -125,6 +125,15 @@ class Station:
                     digest TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL,
                     take_id TEXT, epoch TEXT, take_until INTEGER)""")
                 self.db.execute("PRAGMA user_version=4")
+            if version < 5:
+                import consultations
+                import enrollment
+                import knowledge
+
+                enrollment.migrate(self.db)
+                knowledge.migrate(self.db)
+                consultations.migrate(self.db)
+                self.db.execute("PRAGMA user_version=5")
             for table in (
                 "people",
                 "person_keys",
@@ -141,6 +150,12 @@ class Station:
                 "dispatch_limits",
                 "dispatch_state",
                 "event_hashes",
+                "enrollment_invites",
+                "knowledge_packages",
+                "knowledge_revisions",
+                "knowledge_copies",
+                "consultations",
+                "knowledge_turns",
             ):
                 if not self.db.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)

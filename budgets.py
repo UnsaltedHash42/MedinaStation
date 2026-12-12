@@ -6,7 +6,13 @@ import sqlite3
 from datetime import date
 
 from station import Station
-from usage import COUNTERS, measured_counts, project_usage
+from usage import (
+    COUNTERS,
+    HOSTED_TURNS,
+    knowledge_usage,
+    measured_counts,
+    project_usage,
+)
 
 
 class BudgetExceeded(Exception):
@@ -30,14 +36,9 @@ def _paused(s: Station) -> bool:
 
 
 def _status(s: Station, limit: sqlite3.Row, day: str) -> dict:
-    if limit["scope"] == "person":
-        sql = "SELECT t.status,t.usage FROM shared_turns t WHERE t.sponsor=?"
-    else:
-        sql = """SELECT t.status,t.usage FROM shared_turns t
-                 JOIN shared_sessions c ON c.id=t.session_id JOIN agents a ON a.id=c.agent
-                 WHERE a.project=?"""
+    column = "sponsor" if limit["scope"] == "person" else "project"
     rows = s.db.execute(
-        sql + " AND t.created_at BETWEEN ? AND ?",
+        f"SELECT status,usage FROM {HOSTED_TURNS} WHERE {column}=? AND created_at BETWEEN ? AND ?",
         (limit["name"], day, day + " 23:59:59"),
     )
     accepted = measured = running = missing = 0
@@ -94,7 +95,7 @@ def check_dispatch(s: Station, address: str) -> str:
 
 
 def add_commands(sub: argparse._SubParsersAction) -> None:
-    parser = sub.add_parser("budget", help="manage daily UTC limits on hosted chat")
+    parser = sub.add_parser("budget", help="manage daily UTC limits on chat and knowledge turns")
     actions = parser.add_subparsers(dest="action", required=True)
     set_limit = actions.add_parser("set", help="replace a person or project limit")
     set_limit.add_argument("--turns", type=int, help="maximum new turns per UTC day")
@@ -108,6 +109,11 @@ def add_commands(sub: argparse._SubParsersAction) -> None:
     actions.add_parser("resume", help="allow new hosted turns within limits")
     actions.add_parser("status", help="show current limits and UTC day usage")
     report = actions.add_parser("report", help="group usage by sponsor, project and model")
+    report.add_argument(
+        "--knowledge",
+        action="store_true",
+        help="knowledge turns only, also grouped by funding and purpose",
+    )
     report.add_argument(
         "--from", dest="start", metavar="YYYY-MM-DD", type=date.fromisoformat, required=True
     )
@@ -149,7 +155,8 @@ def _change(s: Station, args: argparse.Namespace) -> None:
 
 def run_command(s: Station, args: argparse.Namespace) -> None:
     if args.action == "report":
-        for row in project_usage(s, args.start, args.through):
+        report = knowledge_usage if args.knowledge else project_usage
+        for row in report(s, args.start, args.through):
             print(json.dumps(row))
         return
     with s.transaction():

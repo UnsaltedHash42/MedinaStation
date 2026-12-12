@@ -65,6 +65,9 @@ class Fixture(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if hasattr(self.server, "offered_tools"):
+            tools = {t["function"]["name"] for t in request.get("tools", [])}
+            self.server.offered_tools.append(tools)
         try:
             call = decide(request["messages"])
         except (AssertionError, KeyError, ValueError, StopIteration, IndexError, TypeError) as exc:

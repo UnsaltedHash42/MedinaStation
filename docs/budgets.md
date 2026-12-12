@@ -1,4 +1,4 @@
-# Control hosted chat usage
+# Control hosted chat and knowledge usage
 
 The host operator can pause new turns or set daily limits for a person, a project, or both. Start with named profiles and [hosted conversations](shared-sessions.md). Run the commands on the host and set `state` to the registry directory. No limits apply until you set them.
 
@@ -27,9 +27,12 @@ A pause survives restarts and leaves prior approvals in effect. Already accepted
 
 ```sh
 ./medina host --state "$state" budget report --from 2026-12-01 --through 2026-12-31
+./medina host --state "$state" budget report --knowledge --from 2026-12-01 --through 2026-12-31
 ./medina host --state "$state" usage
 ```
 
 The date range includes both UTC dates. The report emits one JSON object per sponsor, project and model. The existing `usage` command groups all dates and projects by sponsor and model. In both reports, `reported` gives each counter’s coverage and `missing_usage` counts completed turns with gaps. A null subtotal means there was no measurement. Check `running` and `uncertain` before using these figures for internal allocation.
 
-The reports cover hosted chat only. Local OMP sessions, subscription seats and provider invoices need separate reconciliation. Set provider-side spending limits when using paid models.
+Hosted chat and [knowledge turns](knowledge.md#optional-model-turns) draw from the same limits and appear together in the default report. The `--knowledge` report is a subset. It groups by funding label and purpose as well. `draft` counts against the recipient and their agent’s project. `personal` counts against the requester and their agent’s project. Exact quotes, queues and manual answers start no host model turns.
+
+The operator labels the single configured host profile as `local`, `shared-api`, `individual-api` or `subscription`. This is an attribution label. Verify the underlying account separately. Local OMP sessions, subscription seats and provider invoices need separate reconciliation. Set provider-side spending limits when using paid models.

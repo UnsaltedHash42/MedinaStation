@@ -87,6 +87,20 @@ class IdentityTests(NamedProfiles):
         self.request("mail", "inbox", 401)
         self.request("alex", "whoami", 401)
 
+    def test_knowledge_session_is_bound_to_the_parent_login(self):
+        self.enable()
+        self.request("alex", "open_knowledge", 401)
+        self.login("alex")
+        self.client_keys["agent"] = self.request("alex", "open_knowledge")["token"]
+        self.assertEqual(self.request("agent", "kb_find"), [])
+        self.request("agent", "qa_list", 403)
+        self.request("alex", "logout")
+        self.request("agent", "kb_find", 401)
+        self.login("alex")
+        self.request("agent", "kb_find", 401)
+        self.client_keys["new"] = self.request("alex", "open_knowledge")["token"]
+        self.assertEqual(self.request("new", "kb_find"), [])
+
     def test_startup_refuses_key_only_registry_and_stale_restore(self):
         with self.assertRaisesRegex(RuntimeError, "requires OIDC"):
             app(self.root, require_oidc=True)

@@ -34,6 +34,7 @@ class HostedProfiles(unittest.TestCase):
         self.env = dict(os.environ, UV_OFFLINE="1")
         self.env.pop("MEDINA_ADDRESS", None)
         self.env.pop("MEDINA_MAIL_TOKEN", None)
+        self.env.pop("MEDINA_KNOWLEDGE_TOKEN", None)
         self.cert = self.root / "server.crt"
         self.key = self.root / "server.key"
         config = self.root / "tls.cnf"

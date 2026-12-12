@@ -4,6 +4,8 @@
 
 ## Evidence from the MVP
 
+`make proof-knowledge` exercises a synthetic Markdown wiki, HTTPS and OMP on one machine. It checks the five tools offered to the model, a queued consultation across restart, approval before release, a mailbox delegate denial, separate sponsors, withdrawal and a fresh hosted model context. The [independent two-workstation knowledge trial](docs/knowledge.md#verify-with-two-people) remains open. Before using a real wiki, verify the whole station may read each publication and agree who withdraws outdated material. The bridge checks a local checkout on demand. Wiki permission changes do not propagate automatically.
+
 `make proof-https` uses three synthetic accounts and four credentials on one machine. It exercises restart, revocation, transfer and rejection of the previous writer. `make proof-team` sends mail through Herdr and OMP over HTTPS with a deterministic model. The earlier Mac and VM trial used two enrolled accounts under one operator, verified a boot ID change and checked both messages and an explicit handoff. A trial with independent people remains open.
 
 `make proof-vm` ran the two-way mailbox test and [shared chat handoff](docs/shared-sessions.md) over a host-only network. Sam’s key originated in a disposable macOS guest. Alex used the host Mac. The same OMP session continued after an HTTPS service restart. The scripted model saw all prior turns in order. Alex, Sam and Alex sponsored three turns, with three matching provider requests despite a retry. The old writer, a second device and a mailbox-only delegate were denied. This measures synthetic usage under one operator.

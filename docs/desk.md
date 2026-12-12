@@ -28,6 +28,11 @@ The arrow marks the direction of the request. Copy the UUID from your pane to in
 | `> ACCEPT` | Read the incoming request and accept it for the listed mailbox. A handoff assigned to another person stays out of this list of actions. |
 | `> REPLY` | Answer a review accepted in the CLI on this device. Reviews accepted in another CLI or OMP session stay tied to that context. |
 | `> TAKE` | Inspect a shared chat and request control. The grant must still be active, the chat idle and any required sign-in complete. |
+| `> REVIEW KB` | Inspect a publication using `kb draft ID REVISION`. The agent owner can publish or reject it. |
+| `> SEND QA_OUT` | Check a private proposal with `consult show ID` before sending. A question about your own agent’s publication shows `REVIEW` instead. |
+| `> REPLY QA_IN` | Inspect a question using `consult show ID` and answer, decline or review a permitted model draft. |
+
+Only the owning accounts see [publication reviews and private questions](knowledge.md) for their agents. Neither a mailbox delegate nor a shared chat guest gains access to these items. Use the row’s address with `--as` when opening individual items if you own several agents.
 
 Run `desk` without `--actionable` for sent work, answered threads, active conversations and pending turns. Delegation and shared chat expiry times use UTC. The desk never fetches message bodies, prompts, answers or chat titles. Open a specific thread or conversation for content. The host checks permissions again when you act.
 

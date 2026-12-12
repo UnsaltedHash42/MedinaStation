@@ -10,6 +10,15 @@ from station import Station
 
 COUNTERS = ("input", "output", "cacheRead", "cacheWrite")
 
+# Admission and reporting must count the same set of turns, including uncertain runs.
+HOSTED_TURNS = """(
+    SELECT t.sponsor,a.project,t.model,t.status,t.usage,t.created_at
+    FROM shared_turns t JOIN shared_sessions c ON c.id=t.session_id
+    JOIN agents a ON a.id=c.agent
+    UNION ALL
+    SELECT sponsor,project,model,status,usage,created_at FROM knowledge_turns
+)"""
+
 
 def measured_counts(raw: str | None) -> dict[str, int]:
     try:
@@ -24,7 +33,7 @@ def measured_counts(raw: str | None) -> dict[str, int]:
 def shared_usage(s: Station) -> list[dict]:
     """Group by the sponsor at dispatch and model."""
     rows = s.db.execute(
-        "SELECT sponsor,model,status,usage FROM shared_turns ORDER BY sponsor,model"
+        f"SELECT sponsor,model,status,usage FROM {HOSTED_TURNS} ORDER BY sponsor,model"
     )
     return _summarize(rows, ("sponsor", "model"))
 
@@ -34,13 +43,22 @@ def project_usage(s: Station, start: date, through: date) -> list[dict]:
     if start > through:
         raise ValueError("The start date must be on or before the end date")
     rows = s.db.execute(
-        """SELECT t.sponsor,a.project,t.model,t.status,t.usage
-           FROM shared_turns t JOIN shared_sessions c ON c.id=t.session_id
-           JOIN agents a ON a.id=c.agent WHERE t.created_at BETWEEN ? AND ?
-           ORDER BY t.sponsor,a.project,t.model""",
+        f"""SELECT sponsor,project,model,status,usage FROM {HOSTED_TURNS}
+           WHERE created_at BETWEEN ? AND ? ORDER BY sponsor,project,model""",
         (start.isoformat(), through.isoformat() + " 23:59:59"),
     )
     return _summarize(rows, ("sponsor", "project", "model"))
+
+
+def knowledge_usage(s: Station, start: date, through: date) -> list[dict]:
+    if start > through:
+        raise ValueError("The start date must be on or before the end date")
+    rows = s.db.execute(
+        """SELECT sponsor,project,model,funding,kind,status,usage FROM knowledge_turns
+           WHERE created_at BETWEEN ? AND ? ORDER BY sponsor,project,model,funding,kind""",
+        (start.isoformat(), through.isoformat() + " 23:59:59"),
+    )
+    return _summarize(rows, ("sponsor", "project", "model", "funding", "kind"))
 
 
 def _summarize(rows: sqlite3.Cursor, fields: tuple[str, ...]) -> list[dict]:
