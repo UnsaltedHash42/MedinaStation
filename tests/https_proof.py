@@ -22,7 +22,9 @@ REVIEWER = "schema/sam/reviewer"
 SCRIBE = "release/lee/scribe"
 
 
-class HostedExchange(unittest.TestCase):
+class HostedProfiles(unittest.TestCase):
+    bind = "127.0.0.1"
+
     def setUp(self) -> None:
         sandbox = TemporaryDirectory(prefix="medina-https-")
         self.addCleanup(sandbox.cleanup)
@@ -37,7 +39,7 @@ class HostedExchange(unittest.TestCase):
         config = self.root / "tls.cnf"
         config.write_text(
             "[req]\nprompt=no\ndistinguished_name=dn\nx509_extensions=ext\n"
-            "[dn]\nCN=localhost\n[ext]\nsubjectAltName=IP:127.0.0.1\n"
+            f"[dn]\nCN=localhost\n[ext]\nsubjectAltName=IP:{self.bind}\n"
         )
         self.run_cli(
             "openssl",
@@ -60,7 +62,6 @@ class HostedExchange(unittest.TestCase):
             self.run_cli("./medina", "--state", str(self.state), "register", address, role)
             person = address.split("/")[1]
             self.enroll(person, person)
-        self.extra_key = self.enroll("lee-tablet", "lee")
 
     def run_cli(self, *cmd: str, profile: str | None = None, denied: int | None = None) -> str:
         env = (
@@ -84,7 +85,7 @@ class HostedExchange(unittest.TestCase):
         self.profiles.append(profile)
         return digest
 
-    def start_host(self) -> subprocess.Popen:
+    def start_host(self, *options: str) -> subprocess.Popen:
         log = self.root / "host.log"
         with log.open("w") as output:
             server = subprocess.Popen(
@@ -92,13 +93,14 @@ class HostedExchange(unittest.TestCase):
                     *self.host,
                     "serve",
                     "--bind",
-                    "127.0.0.1",
+                    self.bind,
                     "--port",
                     "0",
                     "--cert",
                     str(self.cert),
                     "--key",
                     str(self.key),
+                    *options,
                 ],
                 cwd=ROOT,
                 env=self.env,
@@ -109,13 +111,13 @@ class HostedExchange(unittest.TestCase):
         # Let the OS pick the port. A second test process can run at the same time.
         deadline = time.monotonic() + 15
         while server.poll() is None and time.monotonic() < deadline:
-            bound = re.search(r"https://127\.0\.0\.1:[1-9]\d*", log.read_text())
+            bound = re.search(rf"https://{re.escape(self.bind)}:[1-9]\d*", log.read_text())
             if bound:
                 for profile in self.profiles:
                     (self.root / profile / "endpoint").write_text(bound.group())
                 return server
             time.sleep(0.05)
-        self.fail("Loopback server failed to start\n" + log.read_text())
+        self.fail("HTTPS server failed to start\n" + log.read_text())
 
     @staticmethod
     def stop_host(server: subprocess.Popen) -> None:
@@ -133,7 +135,10 @@ class HostedExchange(unittest.TestCase):
         )
         return json.loads(output) if denied is None else None
 
+
+class HostedExchange(HostedProfiles):
     def test_exchange(self) -> None:
+        extra_key = self.enroll("lee-tablet", "lee")
         first = self.start_host()
         for person, address in (("alex", WRITER), ("sam", REVIEWER), ("lee", SCRIBE)):
             identity = self.client(person, "whoami")
@@ -187,7 +192,7 @@ class HostedExchange(unittest.TestCase):
         self.assertEqual([row["address"] for row in self.client("lee", "mine")], [SCRIBE])
 
         self.assertEqual(self.client("lee-tablet", "whoami")["principal"], "lee")
-        self.run_cli(*self.host, "revoke", self.extra_key)
+        self.run_cli(*self.host, "revoke", extra_key)
         self.client("lee-tablet", "whoami", denied=401)
         self.assertEqual(self.client("lee", "whoami")["principal"], "lee")
         self.client("sam", "delegate", "lee")

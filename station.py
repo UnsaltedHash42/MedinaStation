@@ -52,7 +52,7 @@ class Station:
         """Upgrade older local and hosted registries under the same writer lock."""
         with self.transaction():
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 2:
+            if version > 3:
                 raise RuntimeError("Registry requires a newer MedinaStation version")
             if version == 0:
                 for column in ("requested_by", "accepted_by", "assigned_to"):
@@ -78,7 +78,24 @@ class Station:
                     agent TEXT NOT NULL REFERENCES agents(id), retry_key TEXT NOT NULL,
                     request_id TEXT NOT NULL REFERENCES requests(id), person TEXT NOT NULL,
                     PRIMARY KEY(agent, retry_key))""")
-                self.db.execute("PRAGMA user_version=2")
+            if version < 3:
+                self.db.execute("""CREATE TABLE shared_sessions (
+                    id TEXT PRIMARY KEY, agent TEXT NOT NULL REFERENCES agents(id),
+                    title TEXT NOT NULL, omp_id TEXT UNIQUE, profile TEXT NOT NULL, checkpoint TEXT,
+                    controller_device TEXT REFERENCES person_keys(device) ON DELETE SET NULL,
+                    guest TEXT REFERENCES people(handle), expires_at TEXT,
+                    offered INTEGER NOT NULL DEFAULT 0, epoch INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+                self.db.execute("""CREATE TABLE shared_turns (
+                    id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES shared_sessions(id),
+                    request_key TEXT NOT NULL, sponsor TEXT NOT NULL REFERENCES people(handle),
+                    prompt TEXT NOT NULL, answer TEXT, model TEXT, usage TEXT,
+                    status TEXT NOT NULL CHECK(status IN ('running','complete','uncertain')),
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(session_id, request_key))""")
+                self.db.execute("""CREATE UNIQUE INDEX one_unfinished_turn
+                    ON shared_turns(session_id) WHERE status!='complete'""")
+                self.db.execute("PRAGMA user_version=3")
             for table in (
                 "people",
                 "person_keys",
@@ -86,6 +103,8 @@ class Station:
                 "events",
                 "mail_tokens",
                 "handoffs",
+                "shared_sessions",
+                "shared_turns",
             ):
                 if not self.db.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)

@@ -16,7 +16,7 @@ from hosted import app, grant
 from station import Station
 
 
-class AccountTests(unittest.TestCase):
+class NamedProfiles(unittest.TestCase):
     def setUp(self) -> None:
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -53,6 +53,8 @@ class AccountTests(unittest.TestCase):
             "alex", "request", to=self.reviewer, request_key="v1", question="Which revision?"
         )["id"]
 
+
+class AccountTests(NamedProfiles):
     def test_expiry_and_reclaim(self):
         req = self.send()
         self.call("sam", "delegate", person="lee")
@@ -149,6 +151,8 @@ class AccountTests(unittest.TestCase):
         answer = self.call("sam", "reply", id=req, answer="archive")
         with closing(sqlite3.connect(self.root / "station.db")) as db:
             for table in (
+                "shared_turns",
+                "shared_sessions",
                 "mail_tokens",
                 "handoffs",
                 "delegates",

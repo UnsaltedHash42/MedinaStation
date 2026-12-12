@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from access import provision
-from hosted import app
+from hosted import add_omp_options, app, shared_runner
 from remote import ART, enrollment_digest
 from station import Station
 
@@ -69,7 +69,9 @@ def main() -> None:
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=9476)
+    add_omp_options(parser)
     args = parser.parse_args()
+    runner = shared_runner(args)
     # Bind before refreshing trust files so a second start cannot break a running demo.
     with socket.create_server(("127.0.0.1", args.port)) as sock:
         host, port = sock.getsockname()
@@ -79,10 +81,12 @@ def main() -> None:
         print("In another pane, try")
         print('  ./medina as alex ask schema/sam/reviewer "Which field tracks the revision?"')
         print("  ./medina as sam inbox")
+        if runner:
+            print('  ./medina as alex session new "Release notes"')
         print("  ./medina as alex team --watch\n", flush=True)
         server = uvicorn.Server(
             uvicorn.Config(
-                app(DEMO / "registry"),
+                app(DEMO / "registry", runner),
                 ssl_certfile=str(DEMO / "server.crt"),
                 ssl_keyfile=str(DEMO / "server.key"),
                 proxy_headers=False,
@@ -95,5 +99,5 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RuntimeError) as error:
         raise SystemExit(str(error)) from error

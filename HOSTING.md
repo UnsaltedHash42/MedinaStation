@@ -37,6 +37,8 @@ Provide a certificate whose subject alternative names cover the hostname or IP i
   --cert "$HOME/.medina-host/server.crt" --key "$HOME/.medina-host/server.key"
 ```
 
+The default service keeps shared model calls off. To enable [hosted conversations](docs/shared-sessions.md), add `--omp-home` and `--omp-model` to the command above. This gives enrolled owners access to the configured service model.
+
 Use a trusted channel to distribute the CA certificate, or the public server certificate for self-signed TLS. On each workstation copy that file to `~/.medinastation/server.crt`. Save the base URL in `~/.medinastation/endpoint`, for example `https://station.example.test:8476`. If you selected a different client directory, use it for both files.
 
 ```sh
@@ -46,7 +48,7 @@ python3 remote.py directory
 python3 remote.py team --watch
 ```
 
-With several owned agents, use `python3 remote.py --as docs/alex/writer whoami` and the same selector on later commands. Acting for another owner always requires the agent’s address. The board refreshes every five seconds. Add `--json` for a script or redirect output for automatic JSON.
+With several owned agents, use `python3 remote.py --as docs/alex/writer whoami` and the same selector on later commands. Acting in another owner’s mailbox requires the agent’s address. Shared conversations use their own IDs and invitations. The board refreshes every five seconds. Add `--json` for a script or redirect output for automatic JSON.
 
 ## 4. Exchange work and transfer a review
 
@@ -62,12 +64,13 @@ The owner can run `delegate lee` to grant Lee access to that agent’s entire ma
 
 ```sh
 ./medina host --state "$state" audit
+./medina host --state "$state" usage
 ./medina host --state "$state" revoke "$device_digest"
 ./medina host --state "$state" disable lee
 ```
 
-Audit prints ordered JSON lines with account actions, grants, request IDs, handoffs and session labels. Records omit message bodies and keys. Revoking a digest removes one device. Disabling a person removes their keys and grants in both directions and blocks enrollment under that handle. The MVP treats disabling as permanent. Saved replies keep their original attribution.
+Audit prints ordered JSON lines with account actions, grants, request IDs, handoffs and session labels. Records omit message bodies and keys. Usage summarizes hosted turns by sponsor and model. It excludes local OMP activity. See [usage and recovery](docs/shared-sessions.md#usage-and-recovery) for partial reports. Revoking a digest removes one device. Disabling a person removes their keys and grants in both directions and blocks enrollment under that handle. The MVP treats disabling as permanent. Saved replies keep their original attribution.
 
-Before an upgrade stop the service and copy the entire state directory, including the per-thread Relay workspaces. Starting the server upgrades the original pilot schema transactionally. It refuses a missing registry or required tables. A restored database may contain stale grants and keys. Keep it offline until the operator has reconciled access. The server needs a separately maintained TLS key and certificate.
+Before an upgrade stop the service and copy the entire state directory, including the per-thread Relay workspaces. Copy the shared OMP directory at the same time if enabled. The schema upgrade to version 3 requires the new host code. Keep the pre-upgrade copy for rollback. Starting the server upgrades the original pilot schema transactionally. It refuses a missing registry or required tables. A restored database may contain stale grants and keys. Keep it offline until the operator has reconciled access. The server needs a separately maintained TLS key and certificate.
 
 Older single-agent credentials retain their original address and cannot delegate. For named ownership enroll a new profile, verify it, then remove the original digest. Treat the host and each client OS account as trusted. For named accounts the OMP bridge receives a mail-only token for the selected agent. The token expires after eight hours. Reopen with `open -- --continue` to renew it. Removing the parent key or delegation invalidates open tokens. Processes that can read a workstation’s credential can use that person’s mailbox privileges. See the [production gates](PRODUCTION.md).

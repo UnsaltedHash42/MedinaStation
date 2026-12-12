@@ -11,8 +11,9 @@ import shutil
 import ssl
 import sys
 import time
+from http.client import HTTPException
 from pathlib import Path
-from textwrap import shorten
+from textwrap import shorten, wrap
 from urllib.error import HTTPError, URLError
 from urllib.request import (
     HTTPRedirectHandler,
@@ -26,6 +27,7 @@ from uuid import UUID
 ROOT = Path(__file__).resolve().parent
 ART = ROOT / "assets" / "medina.txt"
 MAIL_TOOLS = ("directory", "inbox", "request", "accept", "reply", "thread")
+OFFER_NOTICE = "This shares all past and future text in this session for 24 hours. Mailbox access stays unchanged."
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -97,6 +99,47 @@ def agent_label(actor: dict) -> str:
     return f"{actor['address']}  /  {actor['role']}{context}"
 
 
+def render_session(data: dict, *, summary: bool = False, watch: bool = False) -> list[str]:
+    state = "IN CONTROL" if data["is_controller"] else "VIEW ONLY"
+    if not data["controller"]:
+        state = "DETACHED"
+    rows = [
+        f"[{state}]  {data['title']}",
+        f"  {data['id']}  /  {data['address']}",
+        f"  Owner {data['owner']}  /  Controller {data['controller'] or 'none'}",
+    ]
+    if data["offered_to"]:
+        rows.append(f"  Offered to {data['offered_to']}  /  session take {data['id']}")
+    if summary:
+        return rows
+    for grant in data["grants"]:
+        rows.append(f"  Shared with {grant['person']} until {grant['expires_at']} UTC")
+    transcript = []
+    for turn in data["turns"]:
+        transcript.append("")
+        transcript.append(
+            f"[{turn['status'].upper()}]  Sponsor {turn['sponsor']}  /  {turn['created_at']} UTC"
+        )
+        transcript.extend("  > " + line for line in turn["prompt"].splitlines())
+        if turn["answer"] is not None:
+            transcript.extend("  " + line for line in turn["answer"].splitlines())
+        if not watch or turn["status"] != "complete":
+            transcript.append(f"  Request key {turn['request_key']}")
+        if turn["model"]:
+            transcript.append(f"  Model {turn['model']}")
+        if turn["usage"] is not None:
+            transcript.append("  Usage " + json.dumps(turn["usage"], sort_keys=True))
+    if watch:
+        size = shutil.get_terminal_size()
+        width = max(1, size.columns - 1)
+        transcript = [part for line in transcript for part in (wrap(line, width) or [""])]
+        limit = max(1, size.lines - len(rows) - 2)
+        if len(transcript) > limit:
+            rows.append("  ... earlier text hidden. Run session show without --watch for all.")
+            transcript = transcript[-limit:]
+    return rows + (transcript or ["No turns yet."])
+
+
 def render(op: str, data: dict | list, *, watch: bool = False) -> str:
     if op == "board":
         size = shutil.get_terminal_size()
@@ -128,6 +171,14 @@ def render(op: str, data: dict | list, *, watch: bool = False) -> str:
         rows = [f"{action}  {data['address']}  /  {data['person']}"]
         if data.get("expires_at"):
             rows.append(f"Expires {data['expires_at']} UTC")
+    elif op == "session_list":
+        rows = [line for session in data for line in render_session(session, summary=True)]
+        if not rows:
+            rows.append("No shared sessions available.")
+    elif op.startswith("session_"):
+        rows = render_session(data, watch=watch)
+        if op == "session_offer":
+            rows.append(OFFER_NOTICE)
     else:
         rows = render_thread(data)
     return "\n".join(terminal_text(line) for line in rows).rstrip()
@@ -214,7 +265,40 @@ def parse_args() -> argparse.Namespace:
     handoff.add_argument("id", metavar="THREAD_ID")
     handoff.add_argument("person")
     handoff.add_argument("--key", dest="request_key", help="reuse this transfer key on retry")
+    sessions = command("session", "share a hosted OMP conversation").add_subparsers(
+        dest="session_cmd", required=True
+    )
+
+    def session_command(name: str, help_text: str) -> argparse.ArgumentParser:
+        sub = sessions.add_parser(name, parents=[output], help=help_text, description=help_text)
+        if name not in ("new", "list"):
+            sub.add_argument("id", metavar="SESSION_ID")
+        return sub
+
+    session_command("new", "start a conversation with your selected agent").add_argument("title")
+    session_command("list", "list sessions you can access")
+    session_command("show", "read the transcript").add_argument(
+        "--watch", action="store_true", help="refresh this pane every five seconds"
+    )
+    session_command("offer", "invite a person to take control. " + OFFER_NOTICE).add_argument(
+        "person"
+    )
+    session_command("take", "accept control or reclaim your session between turns")
+    session_command("detach", "release control and keep the conversation")
+    session_command("revoke", "remove a person's access to this session").add_argument("person")
+    send = session_command("send", "submit one prompt as controller and wait for its answer")
+    send.add_argument("prompt", help="up to 4000 characters, or - to read from stdin")
+    send.add_argument("--key", dest="request_key", help="reuse this key on retry")
     args = parser.parse_args()
+    if args.cmd == "session" and args.session_cmd == "send":
+        if args.request_key is not None:
+            if not args.request_key.strip() or len(args.request_key) > 100:
+                parser.error("--key must contain 1–100 characters")
+            args.request_key = args.request_key.strip()
+        if args.prompt == "-":
+            args.prompt = sys.stdin.read(4001)
+        if not args.prompt.strip() or len(args.prompt) > 4000:
+            parser.error("prompt must contain 1–4000 characters")
     if getattr(args, "watch", False) and (not sys.stdout.isatty() or getattr(args, "json", False)):
         parser.error("--watch needs an interactive text terminal")
     return args
@@ -230,6 +314,30 @@ def enrollment_digest(home: Path) -> str:
     if len(token) != 64 or any(c not in "0123456789abcdef" for c in token):
         raise ValueError("Invalid workstation key")
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def wait_for_turn(
+    snapshot: dict, payload: dict, address: str | None, *, progress: bool
+) -> tuple[dict, str]:
+    deadline = time.monotonic() + 180
+    while True:
+        for turn in snapshot["turns"]:
+            if turn["request_key"] == payload["request_key"]:
+                status = turn["status"]
+                break
+        else:
+            raise ValueError("No receipt for the submitted prompt")
+        if status != "running" or time.monotonic() >= deadline:
+            return snapshot, status
+        if progress:
+            print(
+                f"Waiting for {terminal_text(snapshot['address'])}. "
+                "Ctrl-C stops waiting and leaves the turn running.",
+                file=sys.stderr,
+            )
+            progress = False
+        time.sleep(1)
+        snapshot = call("session_show", "human-cli", {"id": payload["id"]}, address)
 
 
 def main() -> None:
@@ -252,25 +360,55 @@ def main() -> None:
         return
 
     op = {"team": "board", "ask": "request", "revoke": "undelegate"}.get(args.cmd, args.cmd)
+    if args.cmd == "session":
+        op = "session_" + args.session_cmd
     payload = {
         name: value
         for name, value in vars(args).items()
-        if name not in {"cmd", "address", "json", "watch"}
+        if name not in {"cmd", "session_cmd", "address", "json", "watch"}
     }
-    if op in ("request", "handoff") and payload["request_key"] is None:
+    if op in ("session_offer", "session_take", "session_detach", "session_revoke", "session_send"):
+        current = call("session_show", "human-cli", {"id": payload["id"]}, args.address)
+        payload["epoch"] = str(current["epoch"])
+    if op in ("request", "handoff", "session_send") and payload["request_key"] is None:
         payload["request_key"] = secrets.token_hex(16)
     watch = getattr(args, "watch", False)
+    machine = getattr(args, "json", False) or not sys.stdout.isatty()
+    status = None
     while True:
         try:
             result = call(op, "human-cli", payload, args.address)
-        except (ValueError, OSError):
-            if op in ("request", "handoff"):
+            if op == "session_send":
+                result, status = wait_for_turn(result, payload, args.address, progress=not machine)
+        except (ValueError, OSError, HTTPException, KeyboardInterrupt) as exc:
+            if op == "session_send":
+                print(
+                    f"Check session show {terminal_text(payload['id'])} first. "
+                    f"If retrying the same prompt, reuse --key {terminal_text(payload['request_key'])}",
+                    file=sys.stderr,
+                )
+                if isinstance(exc, KeyboardInterrupt):
+                    raise SystemExit(130) from None
+            elif op in ("request", "handoff"):
                 print(f"Retry with --key {terminal_text(payload['request_key'])}", file=sys.stderr)
             raise
-        if getattr(args, "json", False) or not sys.stdout.isatty():
+        if machine:
             print(json.dumps(result, indent=2))
         else:
             print(("\033[2J\033[H" if watch else "") + render(op, result, watch=watch), flush=True)
+        if status is not None and status != "complete":
+            reason = (
+                "Timed out while the turn was running"
+                if status == "running"
+                else "Turn outcome uncertain"
+            )
+            print(
+                f"{reason}. Do not resubmit. "
+                f"Check session show {terminal_text(payload['id'])} "
+                f"for request key {terminal_text(payload['request_key'])}.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
         if not watch:
             return
         time.sleep(5)
@@ -281,5 +419,5 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         pass
-    except (ValueError, OSError, URLError) as error:
+    except (ValueError, OSError, HTTPException, URLError) as error:
         sys.exit(terminal_text(error))

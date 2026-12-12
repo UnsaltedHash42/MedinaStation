@@ -8,7 +8,7 @@ import os
 import re
 import sqlite3
 import sys
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 import uvicorn
@@ -30,6 +30,7 @@ from access import (
     revoke,
 )
 from medina_cli import tool
+from shared_sessions import OPERATIONS, Runner, SessionConflict, SharedSessions
 from station import Station, string
 
 
@@ -37,7 +38,9 @@ def grant(root: Path, address: str, digest: str) -> None:
     provision(root, digest, address=address)
 
 
-def dispatch(root: Path, token: str, data: dict) -> tuple[int, object]:
+def dispatch(
+    root: Path, token: str, data: dict, shared: SharedSessions | None = None
+) -> tuple[int, object]:
     workload = token.startswith("mail_")
     if not re.fullmatch("(?:mail_)?[a-f0-9]{64}", token):
         return 401, {"error": "Authentication required"}
@@ -50,6 +53,11 @@ def dispatch(root: Path, token: str, data: dict) -> tuple[int, object]:
             address = string(address, "address", 98)
         if workload and op not in ("directory", "thread", "inbox", "request", "accept", "reply"):
             raise PermissionError("OMP credentials allow mail operations only")
+        args = data.get("args", {})
+        if not isinstance(args, dict) or any(not isinstance(value, str) for value in args.values()):
+            raise TypeError("Expected a tool argument object with string values")
+        if shared and op in OPERATIONS:
+            return 200, shared.call(s, digest, op, address, args)
         if op == "mine":
             key = s.db.execute(
                 "SELECT person FROM person_keys WHERE digest=?", (digest,)
@@ -74,9 +82,6 @@ def dispatch(root: Path, token: str, data: dict) -> tuple[int, object]:
             return 200, issue_mail_token(s, actor, device)
         if op == "board":
             return 200, {"actor": actor, "requests": s.reviews(address)}
-        args = data.get("args", {})
-        if not isinstance(args, dict) or any(not isinstance(value, str) for value in args.values()):
-            raise TypeError("Expected a tool argument object with string values")
         if op in ("delegate", "undelegate", "delegates"):
             return 200, delegation(s, actor, op, args)
         if op not in ("directory", "inbox", "thread", "request", "accept", "reply", "handoff"):
@@ -96,7 +101,7 @@ def dispatch(root: Path, token: str, data: dict) -> tuple[int, object]:
         return 200, tool(s, address, session, op, args)
 
 
-def app(root: Path) -> Starlette:
+def app(root: Path, runner: Runner | None = None) -> Starlette:
     station = Station(root, initialize=False)
     with closing(station.db):
         tables = {
@@ -111,6 +116,13 @@ def app(root: Path) -> Starlette:
 
         station.upgrade()
 
+    shared = SharedSessions(root, runner)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        with shared.serving():
+            yield
+
     async def call(request: Request) -> JSONResponse:
         auth = request.headers.get("authorization", "")
         if not auth.startswith("Bearer "):
@@ -124,7 +136,9 @@ def app(root: Path) -> Starlette:
             data = json.loads(body)
             if not isinstance(data, dict):
                 raise TypeError("Expected a JSON object")
-            code, result = await run_in_threadpool(dispatch, root, auth[7:], data)
+            code, result = await run_in_threadpool(dispatch, root, auth[7:], data, shared)
+        except SessionConflict as exc:
+            return JSONResponse({"error": str(exc)}, status_code=409)
         except UnknownCredential as exc:
             return JSONResponse({"error": str(exc)}, status_code=401)
         except PermissionError as exc:
@@ -138,7 +152,24 @@ def app(root: Path) -> Starlette:
             return JSONResponse({"error": str(exc)}, status_code=400)
         return JSONResponse(result, status_code=code)
 
-    return Starlette(routes=[Route("/v1/call", call, methods=["POST"])])
+    return Starlette(routes=[Route("/v1/call", call, methods=["POST"])], lifespan=lifespan)
+
+
+def add_omp_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--omp-home", type=Path, help="private host directory for shared conversations"
+    )
+    parser.add_argument("--omp-model", help="explicit OMP provider/model for shared conversations")
+
+
+def shared_runner(args: argparse.Namespace) -> Runner | None:
+    if args.omp_home is None and args.omp_model is None:
+        return None
+    if not args.omp_home or not args.omp_model:
+        raise ValueError("Supply both --omp-home and --omp-model to enable shared conversations")
+    from shared_omp import SharedOMP
+
+    return SharedOMP(args.omp_home, args.omp_model)
 
 
 def main() -> None:
@@ -157,17 +188,19 @@ def main() -> None:
         "person"
     )
     sub.add_parser("audit", help="print action metadata in sequence order")
+    sub.add_parser("usage", help="summarize hosted OMP usage by sponsor and model")
     srv = sub.add_parser("serve")
     srv.add_argument("--bind", required=True)
     srv.add_argument("--port", type=int, default=8476)
     srv.add_argument("--cert", required=True)
     srv.add_argument("--key", required=True)
+    add_omp_options(srv)
     args = parser.parse_args()
     if args.cmd == "grant":
         grant(args.state, args.address, args.digest)
     elif args.cmd == "enroll":
         provision(args.state, args.digest, person=args.person)
-    elif args.cmd in ("disable", "revoke", "audit"):
+    elif args.cmd in ("disable", "revoke", "audit", "usage"):
         station = Station(args.state, initialize=False)
         with closing(station.db):
             station.upgrade()
@@ -175,12 +208,17 @@ def main() -> None:
                 disable(station, args.person)
             elif args.cmd == "revoke":
                 revoke(station, args.digest)
+            elif args.cmd == "usage":
+                from usage import shared_usage
+
+                for totals in shared_usage(station):
+                    print(json.dumps(totals))
             else:
                 for row in station.db.execute("SELECT * FROM events ORDER BY seq"):
                     print(json.dumps(dict(row)))
     else:
         uvicorn.run(
-            app(args.state),
+            app(args.state, shared_runner(args)),
             host=args.bind,
             port=args.port,
             ssl_certfile=args.cert,

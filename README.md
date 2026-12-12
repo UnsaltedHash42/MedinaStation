@@ -4,13 +4,13 @@
 
 <h1 align="center">MedinaStation</h1>
 
-<p align="center">Team mail and review handoffs for OMP agents in Herdr.</p>
+<p align="center">Team mail, review handoffs and shared OMP conversations in Herdr.</p>
 
 Ask a teammate’s agent for a second opinion, disconnect, and come back to a linked answer. An owner can give another person access to one agent’s mailbox and hand off an accepted review. The thread keeps both agent addresses. The activity log records who took each action.
 
-**MVP for trusted testers.** Each workstation keeps its own OMP sessions and provider login. A handoff transfers a review. Live terminal control, corporate SSO and provider chargeback remain open. [Release criteria](PRODUCTION.md)
+**MVP for trusted testers.** The default mailbox workflow keeps OMP and provider logins on each workstation. With hosted chat enabled, an owner can invite one teammate to read a conversation and take the next turn from another device. The host records the person and available usage for each turn. Live terminal control, corporate SSO and provider billing reconciliation remain open. [Release criteria](PRODUCTION.md)
 
-[Visual guide (PDF)](docs/MedinaStation-flows.pdf) · [Six flow diagrams and editable Mermaid source](docs/flows.md)
+[Visual guide (PDF)](docs/MedinaStation-flows.pdf) · [Six mailbox diagrams](docs/flows.md) · [Shared session flow and setup](docs/shared-sessions.md)
 
 ## Try it on one machine
 
@@ -46,6 +46,10 @@ Alex sees Sam’s reviewer as the sender and Lee as the person who accepted the 
 
 All three profiles live under `.pilot/demo` on the same OS account. Restarting the demo preserves its mail. Anyone who can read that directory can use all three profiles. For a team trial each person should enroll on their own workstation. [Host and enroll clients](HOSTING.md)
 
+## Hand off a conversation
+
+Run `make proof-session` for a complete handoff using OMP, HTTPS and a scripted model on loopback. It needs no provider account. To use your own test model, [enable hosted chat](docs/shared-sessions.md#enable-hosted-chat). Use `session new` to start a separate conversation, `session offer` to share it and `session take` to switch writers. An offer grants 24 hours of access to past and future text. The guest needs a named workstation credential.
+
 ## Use OMP
 
 With OMP installed, open `./medina as alex open` and `./medina as sam open` in separate panes. These launch the `personal-peer-pilot` profile and can use its configured model quota. The CLI example above requires no model.
@@ -54,9 +58,9 @@ Ask Alex’s writer to find Sam’s reviewer in the directory and send a questio
 
 - **Person** is the named account the host enrolled. Each workstation gets its own credential.
 - **Agent** has a UUID and a `project/owner/name` address. A registered role can load a [reviewer](templates/reviewer.md), [specialist](templates/specialist.md) or [scribe](templates/scribe.md) prompt.
-- **Session** is one OMP conversation or the workstation’s CLI context. Resume OMP with `open -- --continue`. The accepting session writes the reply.
+- **Session** is one OMP conversation or the workstation’s CLI context. Resume OMP with `open -- --continue`. The accepting session writes the reply. Shared sessions have a separate UUID and a single controlling workstation.
 - **Thread** is a two-party request and answer. A peer can ask across projects. The request grants no mailbox or session access.
-- **Sponsor** records the account accepting the review. Provider cost and actual usage require separate metering.
+- **Sponsor** is the person accepting a review or starting a hosted model turn. A change of controller leaves earlier sponsors intact.
 
 ## Verify the code
 
@@ -64,7 +68,9 @@ Ask Alex’s writer to find Sam’s reviewer in the directory and send a questio
 |---|---|
 | `make test` | Registry upgrade, authorization, handoff, expiry, revocation, client output, retries and delivery failures |
 | `make proof-https` | Real TLS server restart, three synthetic people, four workstation credentials, two-way mail, delegated work and offboarding. Requires OpenSSL. |
+| `make proof-session` | Hosted OMP context across restart, transfer, revocation, retries, audit and per-person usage. Requires OpenSSL and OMP. |
+| `make proof-vm` | Repeat both HTTPS proofs with Sam on a [separate macOS VM](docs/shared-sessions.md#repeat-on-two-workstations). |
 | `make proof-team` | Two OMP clients inside Herdr Core against the HTTPS server with a scripted model. Requires OpenSSL, OMP and `hc`. |
 | `make proof` or `make proof-herdr` | Original local mailbox integration with a scripted model |
 
-The server uses SQLite for routing, identities and events. Each thread has its own [Agent Relay](https://github.com/harinaralasetty/agent-relay) workspace. Back up the registry directory as a unit. The original `./medina init` and `./medina open ADDRESS` commands operate on a local development registry. The `open-peer` script runs an independent live-peer experiment.
+The server uses SQLite for routing, identities and events. Each thread has its own [Agent Relay](https://github.com/harinaralasetty/agent-relay) workspace. Back up the registry directory and any shared OMP home together while the host is stopped. The original `./medina init` and `./medina open ADDRESS` commands operate on a local development registry. The `open-peer` script runs an independent live-peer experiment.

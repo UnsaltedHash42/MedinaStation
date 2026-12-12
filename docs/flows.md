@@ -1,6 +1,6 @@
 # MedinaStation flows
 
-[Open the six-page visual guide](MedinaStation-flows.pdf) · [Run the local demo](../README.md#try-it-on-one-machine)
+[Open the six-page mailbox guide](MedinaStation-flows.pdf) · [Hosted conversation handoff](shared-sessions.md#what-crosses-the-network) · [Run the local demo](../README.md#try-it-on-one-machine)
 
 An **agent** has a UUID, an owner and a project. A **session** is one OMP conversation or CLI context. A **thread** holds a question and its reply. In Lucidchart, open **Diagram as Code** and choose **New diagram**. Paste one block’s contents without the Markdown fences. Edit the code there to update the diagram. [Lucidchart instructions](https://help.lucid.co/hc/en-us/articles/29549366940948-Diagram-as-code-with-Mermaid-in-Lucidchart)
 
@@ -119,7 +119,7 @@ flowchart TB
 
 ## 6. Revoke access and reconstruct a review
 
-Revoking a device removes access through its OMP tokens. Disabling a person removes their keys and both incoming and outgoing grants. The host’s audit command returns ordered metadata. Acceptance records identify the sponsor. Provider usage, actual charges and control of a running terminal are outside the MVP. [Offboarding](../access.py) · [Host audit](../hosted.py) · [Release limits](../PRODUCTION.md)
+Revoking a device removes access through its OMP tokens. Disabling a person removes their keys and both incoming and outgoing grants. The host’s audit command returns ordered metadata. Acceptance records identify the sponsor. Local mailbox activity does not meter provider usage. The [shared chat report](shared-sessions.md#usage-and-recovery) covers only turns started on the host. [Offboarding](../access.py) · [Host audit](../hosted.py) · [Release limits](../PRODUCTION.md)
 
 ```mermaid
 flowchart TB
