@@ -6,6 +6,10 @@
 
 ## Evidence from the MVP
 
+`make proof-notify` checks live mail and private question alerts, restart, catch-up and delegate revocation. A real OMP client stayed idle when mail arrived. Its next prompted turn sent the count or latest thread ID to a scripted provider without sending the message body. In `make proof-vm`, a listener in a macOS guest saw a request from the host Mac before the first fallback poll. The guest accepted the request and replied. One person ran both sides.
+
+The single host allows [16 live subscriptions](HOSTING.md#live-notifications). In a local check, 16 listeners for one mailbox received the signal and an extra client could still read the count over HTTPS. Measure connection limits and delivery times with your intended mix of users and sessions before expanding the trial.
+
 `make proof-knowledge` exercises a synthetic Markdown wiki, HTTPS and OMP on one machine. It checks the five tools offered to the model, a queued consultation across restart, approval before release, a mailbox delegate denial, separate sponsors, withdrawal and a fresh hosted model context.
 
 `make proof-vm` also passed these checks with Sam's workstation and wiki in a disposable macOS guest. The owners exchanged private questions in both directions. The guest observed Alex's receiver start and disconnect. The trial also checked pausing and resuming private delivery. One operator controlled both accounts. The [independent two-workstation knowledge trial](docs/knowledge.md#verify-with-two-people) remains open.

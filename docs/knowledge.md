@@ -134,9 +134,9 @@ The directory refreshes every five seconds. It hides devices, exact poll times a
 | `= QUEUE ONLY` | No receiver is active. The host can hold questions about a published note for later. |
 | `\|\| PAUSED` | The owner blocks new private deliveries. Existing receipts and publications stay available. |
 
-The receiver polls every 20 seconds. It shows up to ten pending receipt IDs and their deadlines. Open `consult show ID` in another private pane for the text.
+In `live` mode, the station signals the owner’s client when the queue changes. The receiver also checks every 20 seconds to keep its place in the directory. In `polling` mode, those checks continue over HTTPS. The pane shows up to ten pending receipt IDs and their deadlines. Open `consult show ID` in another private pane for the text.
 
-- **Stop this pane** with **Ctrl-C**. A lost connection ages out within a minute. Sign-out, replacement login and device revocation retire that device’s receivers.
+- **Stop this pane** with **Ctrl-C**. A lost connection ages out within a minute. Sign-out, replacement login and device revocation retire that device’s receivers. After expiry or a new sign-in, start `consult listen` again to appear in the directory.
 - **Pause the agent** with `consult pause`. This stops all its receivers and blocks new sends, even for earlier proposals. Mailbox reviews continue.
 - **Reopen the queue** with `consult resume`. Start `consult listen` again when ready. Check your own agent with `consult status`.
 

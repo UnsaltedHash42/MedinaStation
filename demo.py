@@ -89,6 +89,9 @@ def main() -> None:
                 app(DEMO / "registry", runner, knowledge_funding=args.knowledge_funding),
                 ssl_certfile=str(DEMO / "server.crt"),
                 ssl_keyfile=str(DEMO / "server.key"),
+                ws_max_size=1024,
+                ws_max_queue=1,
+                ws_per_message_deflate=False,
                 proxy_headers=False,
                 access_log=False,
             )

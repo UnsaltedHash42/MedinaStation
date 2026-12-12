@@ -85,4 +85,6 @@ With Python 3.9+ on Unix, copy these files from one release and keep the directo
 | Launch local OMP | Install OMP and add `station_extension.ts` and `templates/` |
 | Display the station banner | Add `assets/medina.txt` and `assets/medina-compact.txt` |
 
+For [live notifications](mail.md#listen-for-mail), install `websockets>=15,<16` in the Python environment that runs `remote.py`. Without that package, listeners check the station over HTTPS every 20 seconds. The checkout’s `./medina` launcher includes the locked version.
+
 With OMP installed, run `python3 remote.py --as docs/alex/writer open` using your own address. This can use your configured model quota. The mail token applies to the selected mailbox for up to eight hours and ends sooner if the login or grant ends. Resume with `open -- --continue` to get a new token.

@@ -112,7 +112,12 @@ def call(s: Station, actor: dict, op: str, args: dict) -> dict:
                (SELECT digest FROM login_tokens WHERE device=?),unixepoch()+60)""",
             (listener, agent, s.device, s.device),
         )
-    # Return a bounded list of actionable IDs. Never put question bodies in a watch pane.
+    result.update(availability="listening", listener=listener, **pending(s, agent))
+    return result
+
+
+def pending(s: Station, agent: str) -> dict:
+    """Return bounded receipt metadata without reading questions or answers."""
     rows = s.db.execute(
         f"""
         WITH active AS ({knowledge._ACTIVE}),
@@ -125,10 +130,7 @@ def call(s: Station, actor: dict, op: str, args: dict) -> dict:
     """,
         (agent,),
     ).fetchall()
-    result.update(
-        availability="listening",
-        listener=listener,
-        pending=rows[0]["total"] if rows else 0,
-        items=[{"id": row["id"], "expires_at": row["expires_at"]} for row in rows],
-    )
-    return result
+    return {
+        "pending": rows[0]["total"] if rows else 0,
+        "items": [{"id": row["id"], "expires_at": row["expires_at"]} for row in rows],
+    }

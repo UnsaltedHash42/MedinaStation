@@ -111,7 +111,8 @@ class ClientTests(unittest.TestCase):
         )
         self.call.side_effect = [poll, poll, {}]
         with (
-            patch.object(remote.time, "sleep", side_effect=[None, KeyboardInterrupt]),
+            patch.object(remote, "_subscribe", return_value=None),
+            patch.object(remote.asyncio, "sleep", side_effect=[None, KeyboardInterrupt]),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.run_client("consult", "listen", tty=True)

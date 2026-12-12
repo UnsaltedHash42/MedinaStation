@@ -1,16 +1,21 @@
 """Run Sam's side of the HTTPS proofs on a disposable, host-only macOS Tart guest."""
 
+import io
 import ipaddress
 import os
 import subprocess
 import sys
 import unittest
+import zipfile
+from pathlib import Path
 from uuid import uuid4
 
 import enterprise_proof
 import https_proof
 import knowledge_proof
+import notify_proof
 import session_proof
+import websockets
 
 CLIENT_FILES = (
     "remote.py",
@@ -26,6 +31,7 @@ class TwoWorkstations(
     https_proof.HostedExchange,
     enterprise_proof.EnterpriseProof,
     knowledge_proof.KnowledgeExchange,
+    notify_proof.NotificationClient,
 ):
     def setUp(self) -> None:
         address = ipaddress.IPv4Address(os.environ["MEDINA_TEST_HOST"])
@@ -53,6 +59,47 @@ class TwoWorkstations(
             timeout=30,
         )
 
+    def test_guest_notifications(self):
+        # Use the locked pure Python client in the guest without network or package installs.
+        package = Path(websockets.__file__).parent
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as bundle:
+            for src in package.rglob("*.py"):
+                bundle.write(src, src.relative_to(package.parent))
+        self.copy_guest("client.zip", archive.getvalue())
+        self.start_host()
+        with subprocess.Popen(
+            [
+                *self.tart,
+                "/usr/bin/env",
+                "-i",
+                f"MEDINA_CLIENT={self.guest}",
+                f"PYTHONPATH={self.guest}/client.zip",
+                "/usr/bin/python3",
+                "-B",
+                f"{self.guest}/remote.py",
+                "listen",
+                "--json",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=0,
+        ) as sam:
+            try:
+                self.mail(sam, 0)
+                thread = self.client("alex", "ask", https_proof.REVIEWER, self.marker)["id"]
+                self.mail(sam, 1)
+                self.client("sam", "accept", thread)
+                self.client("sam", "reply", thread, "Received on guest")
+                self.mail(sam, 0)
+                self.assertEqual(self.client("alex", "thread", thread)["accepted_by"], "sam")
+            finally:
+                try:
+                    self.run_cli(*self.host, "disable", "sam")
+                    sam.wait(timeout=10)
+                finally:
+                    self.stop_host(sam)
+
     def wiki_for_sam(self, root) -> str:
         directory = f"{self.guest}/pages/tools"
         subprocess.run([*self.tart, "/bin/mkdir", "-p", directory], check=True, timeout=30)
@@ -78,6 +125,7 @@ class TwoWorkstations(
             "server.crt",
             "issuer.crt",
             "client.key",
+            "client.zip",
             "login.key",
             "endpoint",
         )

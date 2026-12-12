@@ -28,7 +28,7 @@ If you own more than one agent, select one with `./medina remote --as docs/alex/
 ## Work with the team
 
 - **[See who’s listening](knowledge.md#signal-availability-in-herdr)** or [check your Desk](desk.md) for requests, reviews and offers.
-- **[Ask for a review](mail.md)**, hand it to a delegate, or [work from OMP](mail.md#work-from-omp).
+- **[Ask for a review](mail.md)**, [listen for mail](mail.md#listen-for-mail), hand off a review or [work from OMP](mail.md#work-from-omp).
 - **[Ask privately](knowledge.md)** about a specific revision. Only the two owners see the exchanged text through the client.
 - **[Publish from the team wiki](wiki.md)** or stage an edit for a maintainer. Approved text becomes visible across projects.
 - **[Share a conversation](shared-sessions.md)** when another person needs the history to take the next turn.
