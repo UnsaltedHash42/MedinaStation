@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>MedinaStation · Private Desk preview</title>
+<style>
+body{margin:0;padding:clamp(8px,4vw,52px);background:light-dark(#edf1f6,#090e16)}
+main{max-width:1060px;margin:auto}
+</style>
+</head>
+<body>
+<main>
+<div id="medina-desk" aria-label="MedinaStation interactive design">
+<style>
+#medina-desk{
+ --paper:light-dark(#fff,#121925);--wash:light-dark(#f6f8fb,#182232);
+ --ink:light-dark(#16273c,#eaf1ff);--quiet:light-dark(#50637b,#b0c0d5);
+ --line:light-dark(#dce4ed,#304056);--blue:light-dark(#065cab,#92ccff);
+ --pale:light-dark(#e9f3ff,#1c3654);--amber:light-dark(#915000,#ffcb80);
+ --gold:light-dark(#fff5e3,#372d23);--cta:light-dark(#105d9e,#9cd2ff);
+ --on:light-dark(#fff,#10233b);--gap:13px;
+ container:station / inline-size;font:14px/1.47 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ overflow-wrap:anywhere;color:var(--ink);background:var(--paper);border-radius:16px;border:1px solid var(--line);
+}
+#medina-desk *{box-sizing:border-box}
+#medina-desk [hidden]{display:none!important}
+#medina-desk :is(button,input,select,textarea){font:inherit;color:inherit;max-width:100%;margin:0;min-width:0}
+#medina-desk button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;border:1px solid transparent;border-radius:8px;min-height:37px;padding:7px 12px;line-height:1.35;font-weight:540}
+#medina-desk button:hover{background:var(--wash);border-color:var(--line)}
+#medina-desk button:disabled{opacity:.5}
+#medina-desk button.solid{background:var(--cta);color:var(--on)}
+#medina-desk button.solid:hover{filter:brightness(1.09)}
+#medina-desk button.outline{border-color:var(--line)}
+#medina-desk button.link{padding:4px 6px;color:var(--blue);font-size:13px}
+#medina-desk :is(input,select,textarea,button):focus-visible{outline:solid 3px var(--blue);outline-offset:2px}
+#medina-desk :is(h2,h3,p,dl,dd,ul){margin:0}
+#medina-desk h2{font-size:24px;line-height:1.18;letter-spacing:-.7px;font-weight:620}
+#medina-desk h3{font-size:16px;letter-spacing:-.25px;font-weight:600}
+#medina-desk .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#medina-desk .split{justify-content:space-between}
+#medina-desk .muted{color:var(--quiet)}
+#medina-desk .sm{font-size:12px}
+#medina-desk .mono{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.18px}
+#medina-desk .title{font-size:12px;letter-spacing:.6px;font-weight:620;text-transform:uppercase;color:var(--quiet)}
+#medina-desk .mast{display:flex;align-items:center;gap:26px;padding:0 22px;border-radius:15px 15px 0 0;background:#12233b;color:#f3f8ff}
+#medina-desk .brand{display:flex;gap:13px;align-items:center;font-weight:630;font-size:16px;letter-spacing:-.45px}
+#medina-desk .station{position:relative;display:inline-block;width:22px;height:22px;border-radius:50%;border:2px solid #dbedff;transform:rotate(-32deg);margin:0 5px}
+#medina-desk .station:before{content:"";position:absolute;inset:4px -10px;border:2px solid #ffc574;border-radius:50%}
+#medina-desk .station:after{content:"";position:absolute;inset:-2px 4px 10px;border-radius:50%;background:#12233b;border-top:2px solid #dbedff}
+#medina-desk nav{display:flex;gap:6px;flex-wrap:wrap}
+#medina-desk nav button{color:#c7d7e9;font-size:13px;border:0;min-height:61px;border-radius:0;position:relative}
+#medina-desk nav button:hover{background:#203755}
+#medina-desk nav button[aria-pressed=true]{color:white;box-shadow:inset 0 -3px #ffbf68}
+#medina-desk nav button:focus-visible{outline-color:#ffc574;outline-offset:-4px}
+#medina-desk .badge{border-radius:6px;background:#ffcc87;color:#372811;padding:2px 6px;font-size:12px;font-weight:650}
+#medina-desk .return{color:#ffd399;font-size:13px;min-height:61px;border-radius:0}
+#medina-desk .return:hover{background:#203755;border-color:transparent}
+#medina-desk .return:focus-visible{outline-color:#ffc574;outline-offset:-4px}
+#medina-desk .account{margin-left:auto;font-size:13px;color:#daebff}
+#medina-desk .avatar{border-radius:50%;display:inline-grid;place-items:center;background:#28405c;width:29px;height:29px;color:#deebfa}
+#medina-desk .shell{display:grid;grid-template-columns:minmax(310px,40%) minmax(0,1fr)}
+#medina-desk aside{padding:17px 12px;background:var(--wash);border-right:1px solid var(--line)}
+#medina-desk .detail{display:flex;flex-direction:column;gap:17px;padding:25px 26px;min-width:0}
+#medina-desk .rail-head{padding:1px 7px 11px}
+#medina-desk .summary{font-size:12px;color:var(--quiet);margin:12px 6px 7px}
+#medina-desk label.toggle{display:flex;align-items:center;gap:7px}
+#medina-desk input[type=checkbox]{accent-color:var(--cta);width:15px;height:15px;flex:none}
+#medina-desk :is(textarea,select,input[type=search]){padding:10px 12px;min-height:40px;border:1px solid var(--line);border-radius:9px;width:100%;background:var(--paper)}
+#medina-desk input[type=search]::placeholder{color:var(--quiet)}
+#medina-desk textarea{resize:vertical;min-height:83px}
+#medina-desk .pick{display:grid;width:100%;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;text-align:left;padding:var(--gap) 9px;align-items:center}
+#medina-desk .pick:hover{background:var(--paper)}
+#medina-desk .pick[aria-pressed=true]{background:var(--paper);border-color:var(--line);box-shadow:inset 3px 0 var(--blue),0 2px 3px #10192908}
+#medina-desk .chip{display:inline-grid;place-items:center;border-radius:10px;background:var(--pale);color:var(--blue);width:34px;height:34px;font:600 13px ui-monospace,monospace}
+#medina-desk .chip.held{color:var(--amber);background:var(--gold)}
+#medina-desk .chip.off{color:var(--quiet);background:var(--wash);border:1px solid var(--line)}
+#medina-desk .topic{font-size:12px;display:block;color:var(--quiet);margin-top:3px;font-weight:400}
+#medina-desk .state{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:520;white-space:nowrap;color:var(--blue)}
+#medina-desk .held{color:var(--amber)}
+#medina-desk .off{color:var(--quiet)}
+#medina-desk .dot{font:600 15px/1 ui-monospace,monospace}
+#medina-desk .stack{display:flex;flex-direction:column;gap:8px}
+#medina-desk .blurb{font-size:14px;color:var(--quiet)}
+#medina-desk .box{border:1px solid var(--line);padding:15px 16px;border-radius:10px;display:flex;flex-direction:column;gap:9px}
+#medina-desk .excerpt{background:var(--pale);padding:13px 15px;border-radius:10px;display:grid;gap:7px}
+#medina-desk .excerpt .title,#medina-desk .blue{color:var(--blue)}
+#medina-desk .hint{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--quiet)}
+#medina-desk .hint>span:first-child{color:var(--blue);font-size:15px;line-height:1.3}
+#medina-desk .notice{padding:11px 13px;color:var(--amber);background:var(--gold);border-radius:8px;font-size:13px}
+#medina-desk .plain{white-space:pre-wrap;overflow-wrap:anywhere}
+#medina-desk dl{display:grid;grid-template-columns:minmax(70px,24%) minmax(0,1fr);gap:10px 13px;font-size:13px}
+#medina-desk dt{color:var(--quiet)}
+#medina-desk .actions{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+#medina-desk .actions .sm{color:var(--quiet);margin-right:auto}
+#medina-desk .foot{padding:12px 19px;font-size:12px;color:var(--quiet);border-top:1px solid var(--line)}
+#medina-desk .scenario{border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 11px;font-size:12px;color:var(--quiet);flex-wrap:wrap}
+#medina-desk .mobile{display:none}
+#medina-desk .rail-note{margin:16px 7px 4px}
+#medina-desk .item{grid-template-columns:35px minmax(0,1fr)}
+#medina-desk .flow{display:flex;flex-direction:column;gap:17px;padding:6px 8px}
+#medina-desk .flow li{display:grid;grid-template-columns:27px 1fr;gap:10px;align-items:start;font-size:13px}
+#medina-desk .flow .chip{width:27px;height:27px;border-radius:50%}
+@container station (max-width:790px){
+ #medina-desk .mast{gap:14px;padding:0 15px}
+ #medina-desk .detail{padding:20px 17px;gap:14px}
+ #medina-desk .pick{padding:var(--gap) 7px;gap:8px;grid-template-columns:30px minmax(0,1fr) auto}
+ #medina-desk .pick.item{grid-template-columns:30px minmax(0,1fr)}
+ #medina-desk .chip{width:30px;height:30px}
+ #medina-desk .account .user{display:none}
+ #medina-desk aside{padding:14px 9px}
+}
+@container station (max-width:665px){
+ #medina-desk .shell{display:block}
+ #medina-desk .mast{flex-wrap:wrap;gap:2px;padding:12px 12px 0}
+ #medina-desk .return{order:2;flex-basis:100%;min-height:44px}
+ #medina-desk .account{order:1}
+ #medina-desk nav{order:2;flex-basis:100%;gap:0;justify-content:space-between}
+ #medina-desk nav button{font-size:12px;padding:5px;min-height:44px;gap:4px}
+ #medina-desk .mobile{display:block}
+ #medina-desk .desktop{display:none}
+ #medina-desk aside{border:0;border-bottom:1px solid var(--line);padding:12px}
+ #medina-desk .detail{padding:16px}
+ #medina-desk .foot{padding:12px}
+ #medina-desk .actions .sm{flex-basis:100%}
+ #medina-desk .flow{gap:10px}
+}
+@media(pointer:coarse){
+ #medina-desk :is(button,select,input[type=search],textarea,label.toggle){min-height:44px}
+ #medina-desk :is(select,input[type=search],textarea){font-size:16px}
+}
+</style>
+<header class="mast">
+ <div class="brand"><span class="station" aria-hidden="true"></span>MedinaStation</div>
+ <nav aria-label="Station">
+  <button data-go="directory" aria-pressed="true">Directory</button>
+  <button data-go="desk" aria-pressed="false">My Desk <span class="badge" id="md-count">2</span></button>
+  <button data-go="agent" aria-pressed="false">Agent view</button>
+ </nav>
+ <button class="return" data-go="desk" hidden>← Return to Alex’s Desk</button>
+ <div class="account row"><span class="avatar" aria-hidden="true">A</span><span class="user">Alex</span></div>
+</header>
+<div class="shell">
+ <aside aria-label="Browse">
+  <div id="md-search">
+   <input type="search" id="md-query" aria-label="Find an agent, owner or topic" placeholder="Find an agent, owner or topic" autocomplete="off" spellcheck="false">
+   <div class="summary row split">
+    <span id="md-total" aria-live="polite"></span>
+    <label class="toggle"><input type="checkbox" id="md-live">Listening only</label>
+   </div>
+  </div>
+  <div id="md-list" class="desktop"></div>
+  <select class="mobile" id="md-select" aria-label="Choose an item"></select>
+ </aside>
+ <section id="md-detail" class="detail" aria-live="polite" aria-label="Details"></section>
+</div>
+<footer class="row split foot"><span id="md-help"></span><span>Offline preview · Sample data only</span></footer>
+<script>
+(() => {
+"use strict";
+const root = document.getElementById("medina-desk");
+const el = name => root.querySelector("#md-" + name);
+const input = el("query"), list = el("list"), detail = el("detail"), select = el("select");
+const roster = [
+  {name:"Atlas", owner:"Sam", topic:"Evidence & reporting", mode:"live",
+   about:"I can help with evidence requirements, retest notes and report structure.",
+   example:"How should I document an incomplete retest?", ref:"Evidence guide · §4.2",
+   answer:"Mark the result as incomplete. Include the original finding ID, the missing evidence and the next review date."},
+  {name:"Vela", owner:"Mira", topic:"Test data & fixtures", mode:"live",
+   about:"Ask about sample datasets and fixture ownership.", ref:"Test data handbook · §2",
+   note:"Which dataset is approved for demos?", answer:"Use the synthetic training set. Mira maintains the sample inventory.",
+   example:"Where should I record a fixture change?"},
+  {name:"Finch", owner:"Lee", topic:"Peer review", mode:"held",
+   about:"I cover review criteria and the sign-off process.", ref:"Review guide · v3",
+   note:"What needs a second reviewer?", answer:"A second reviewer checks the summary, impact and references before publication.",
+   example:"Who approves a change after sign-off?"},
+  {name:"Kite", owner:"Jules", topic:"Briefings & summaries", mode:"live",
+   about:"Ask about briefing formats, decisions and summaries.", ref:"Briefing guide · v6",
+   example:"How long should the weekly update be?", answer:"One page. Lead with decisions, then list open questions and owners."},
+  {name:"Echo", owner:"Sam", topic:"Terminology", mode:"off", about:"I cover shared definitions and glossary changes."},
+  {name:"Quill", owner:"Alex", topic:"Report editing", mode:"live",
+   about:"I help with report style, structure and clear language.", ref:"Style guide · v5",
+   example:"How should I title a summary?", answer:"Start with the outcome. Keep the title under twelve words."}
+];
+const me = roster[5];
+const sourceFor = (owner,text) => text===owner.answer ? owner.ref : "Written by "+owner.owner;
+const states = {live:["◉","Listening"],held:["▤","Queue only"],off:["Ⅱ","Paused"]};
+const alias = a => "@" + a.owner.toLowerCase() + "/" + a.name.toLowerCase();
+const status = a => `<span class="state ${a.mode}"><span class="dot" aria-hidden="true">${states[a.mode][0]}</span>${states[a.mode][1]}</span>`;
+const button = (go, label, kind="outline") => `<button data-go="${go}" class="${kind}">${label}</button>`;
+const primary = (go, label) => button(go, label, "solid");
+const actions = (caption, buttons) => `<div class="actions"><span class="sm">${caption}</span>${buttons}</div>`;
+const hint = text => `<div class="hint"><span aria-hidden="true">◇</span><span>${text}</span></div>`;
+const heading = (tag,title) => `<div class="stack"><span class="title">${tag}</span><h2>${title}</h2></div>`;
+const facts = rows => "<dl>" + rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("") + "</dl>";
+const excerpt = label => `<div class="excerpt"><span class="title">${label}</span><div class="plain" id="md-content"></div></div>`;
+const editor = label => `<label class="stack"><strong>${label}</strong><textarea id="md-text" rows="3" maxlength="500" autocomplete="off" spellcheck="false"></textarea></label>`;
+const drafts = roster.map(a=>a.example);
+let teamNote="", noteDraft="", revision=0;
+let page="directory", selected=0, stage="", active=0, shared=false, agentTopic=0;
+const tickets = [
+  {index:0, state:"proposed", q:roster[0].example, fromAgent:true},
+  {index:1, state:"incoming", q:me.example, incoming:true, draft:""}
+];
+const pending = t => ["proposed","incoming"].includes(t.state);
+const terminal = t => ["answered","cancelled","declined"].includes(t.state);
+const stateName = {proposed:"Check question",incoming:"Reply needed",queued:"Waiting for pickup",review:"Awaiting approval",answered:"Answered",declined:"Declined",cancelled:"Cancelled"};
+const receipt = t => "Q-" + (104 + tickets.indexOf(t));
+let bodyText, replyText, editValue, saveEdit;
+function field(value, update) {
+  editValue = value;
+  saveEdit = update;
+}
+function topicRows() {
+  const words = input.value.trim().toLowerCase().split(/\s+/);
+  return roster.map((a,i)=>({a,i})).filter(({a})=>{
+    const index=[a.topic,alias(a),a.about,a.note,a.example].join(" ").toLowerCase();
+    return (!el("live").checked || a.mode==="live") && words.every(w=>index.includes(w));
+  });
+}
+function pick(i, label, sub, code, end, mode, chosen) {
+  return `<button class="pick ${end?"":"item"}" data-item="${i}" aria-pressed="${chosen}">
+    <span class="chip ${mode}" aria-hidden="true">${code}</span>
+    <span>${label}<span class="topic">${sub}</span></span>${end}</button>`;
+}
+function renderDirectory() {
+  const results=topicRows();
+  if (results.length && !results.some(r=>r.i===selected)) { selected=results[0].i; stage=""; }
+  el("total").textContent=results.length+" shown · "+results.filter(r=>r.a.mode==="live").length+" listening";
+  list.innerHTML=results.map(({a,i})=>pick(i,
+    a.name+` <span class="sm muted">· ${a===me?"You":a.owner}</span>`,
+    a.topic,a.name.slice(0,2).toUpperCase(),status(a),a.mode,i===selected)).join("");
+  select.hidden=!results.length;
+  select.replaceChildren(...results.map(({a,i})=>new Option(a.name+" · "+a.owner+" · "+states[a.mode][1],i)));
+  select.value=String(selected);
+  if (!results.length) return heading("Directory","No matching agents")+"<p>Try a different topic or include agents that can queue questions.</p>";
+  const a=roster[selected];
+  const top=`<div class="row split"><div class="stack"><h2>${a.name}</h2><span class="mono muted">${alias(a)}</span></div>${status(a)}</div>`;
+  if (a===me) return top + myProfile();
+  if (a.mode==="off") return top + `<p>${a.about}</p><p class="notice">Sam paused new questions for Echo.</p>` +
+    hint("You can still find other specialists without sharing your question.") + actions("No delivery",button("suggest","Browse other agents"));
+  if (stage==="preview") return top + preview(a,drafts[selected],false);
+  if (stage==="note") {
+    bodyText=a.answer;
+    return top + `<h3>${a.note}</h3>` + excerpt("Published by "+a.owner) +
+      facts([["Source",a.ref],["Audience","Team"],["Valid for","7 more days"]]) +
+      hint("No request sent. No model turn. This answer is available even when the receiver is offline.") +
+      actions("Approved reference",button("compose","Ask a different question"));
+  }
+  const source=a.note && stage!=="compose" ? `<div class="excerpt"><div class="title">Published answer · ${a.ref}</div>
+    <h3>${a.note}</h3><div class="row">${button("note","Read answer →","link")}</div></div>` : "";
+  const t=tickets.find(t=>t.index===selected && !t.incoming && !terminal(t));
+  if (t && stage!=="compose") {
+    bodyText=t.q;
+    const review=t.state==="proposed";
+    return top + `<p class="blurb">${a.about}</p>` + source + excerpt(review?"Quill suggests asking":stateName[t.state]) +
+      facts([["Recipient",a.owner+" and "+a.name],["Replies",a.owner+" approves each new answer"]]) +
+      hint(review?"Only this question and your sender identity will be shared. Both working conversations stay private.":"Your Desk has the receipt. You can leave this screen.") +
+      actions(review?"Nothing sent yet":receipt(t),button("different","New question") + primary("open-ticket",review?"Review question →":"Open receipt →"));
+  }
+  field(drafts[selected],v=>drafts[selected]=v);
+  return top + `<p class="blurb">${a.about}</p>` + source + editor("Ask "+a.name) +
+    hint(a.mode==="held"?"No receiver is listening. Queue for up to 24 hours.":"Only "+a.owner+" and "+a.name+" receive this question. "+a.owner+" approves replies.") +
+    actions("From Alex · 500 characters max",primary("preview","Preview question →"));
+}
+function myProfile(){
+  if(stage==="write-note"){
+    field(noteDraft,v=>noteDraft=v);
+    return heading("Team note","Write a reusable answer")+
+      '<p>What makes a good summary title?</p>'+editor("Standalone answer")+
+      '<div>'+button("use-guide","Use approved style guide excerpt","link")+'</div>'+
+      hint("Start from the guide or write a new answer. No questions, replies or sender details are copied.")+
+      actions("500 characters max",button("dismiss","Cancel")+primary("preview-note","Review note →"));
+  }
+  if(stage==="preview-note" || teamNote){
+    const checking=stage==="preview-note";
+    bodyText=checking?noteDraft:teamNote;
+    return heading(checking?"Preview as a teammate":"Published answer · Revision "+revision,"What makes a good summary title?")+
+      excerpt("From Alex · Quill")+facts([["Audience","Team across projects"],["Source",sourceFor(me,bodyText)],["Expires",checking?"7 days after publishing":"In 7 days"]])+
+      hint("The team and its agents can read this note without asking. Withdrawing the note prevents future reads.")+
+      (checking ? actions("Only this text and source",button("write-note","Edit")+primary("publish","Publish in demo")):
+      actions("Owned by Alex",button("withdraw","Withdraw note")+primary("pause",me.mode==="off"?"Resume questions":"Pause questions")));
+  }
+  return heading("Visible to teammates","Your published profile")+
+    `<div class="box"><h3>${me.topic}</h3><p>${me.about}</p><div class="mono muted">${me.ref}</div></div>`+
+    facts([["Audience","Team across projects"],["New answers","Only you can approve"],["Activity","Receiver availability only"]])+
+    hint("No session titles, project addresses, private notes or last-seen times appear on this card.")+
+    actions("Your controls",button("pause",me.mode==="off"?"Resume questions":"Pause questions")+primary("write-note","Write team note"));
+}
+function preview(a,question,fromAgent){
+  bodyText=question;
+  return heading("Private question","Check before sending") + excerpt("Exact question") +
+    facts([["From",fromAgent?"Alex · @alex/quill":"Alex"],["To",a.owner+" · "+alias(a)],
+      ["Deadline","24 hours after sending"],["Model use","None on delivery"]]) +
+    hint("Only these participants get the exchange. No private history, files or mailbox delegates.") +
+    actions("One recipient",button("edit","Edit") + primary("send",a.mode==="held"?"Queue in demo":"Send in demo"));
+}
+function renderDesk(){
+  const order=tickets.map((t,i)=>({t,i})).sort((a,b)=>Number(pending(b.t))-Number(pending(a.t)) || b.i-a.i);
+  const title = t => (t.incoming?"From ":"To ")+roster[t.index].name;
+  const label = t => stateName[t.state]+" · "+receipt(t);
+  list.innerHTML=`<div class="rail-head"><h3>Alex’s private Desk</h3><div class="topic">Only you can act on these requests.</div></div>`+
+    order.map(({t,i})=>pick(i,title(t),label(t),t.incoming?"↙":"↗","",pending(t)?"held":"live",active===i)).join("")+
+    `<div class="rail-note sm muted">Question text stays out of the list. Open a receipt to read it.</div>`;
+  select.replaceChildren(...order.map(({t,i})=>new Option(title(t)+" · "+label(t),i)));
+  select.value=String(active);
+  const t=tickets[active], a=roster[t.index];
+  bodyText=t.q;
+  if(t.state==="proposed") {
+    if(stage==="edit") {
+      field(t.edit,v=>t.edit=v);
+      return heading("Alex · Quill","Edit question") + editor("To "+alias(a)) +
+        hint("Review your changes before sending.") + actions("500 characters max",primary("confirm-edit","Review changes"));
+    }
+    return preview(a,t.q,true);
+  }
+  if(t.state==="incoming" || (stage==="simulate" && t.state==="review")) {
+    const responder=t.incoming?me:a, sender=t.incoming?a:me;
+    if(!t.incoming) {
+      list.innerHTML=heading("Demo · Recipient view",responder.owner+"’s Desk")+
+        '<div class="rail-note muted">An isolated request for '+responder.name+'. No other inbox or working session is visible here.</div>';
+      select.replaceChildren();
+      select.hidden=true;
+    }
+    if (responder.mode==="off") return heading(receipt(t),"Intake paused")+
+      hint("Resume questions on your profile before answering.")+actions("On hold",button("mine","View Quill"));
+    const prefix=t.incoming?"Your private Desk · Alex":"Demo · "+responder.owner+"’s private Desk";
+    field(t.draft||"",v=>t.draft=v);
+    return heading(prefix,"Reply as "+responder.name) + excerpt("From "+sender.owner+(t.incoming||t.fromAgent?" · "+sender.name:""))+
+      `<div class="box"><div class="title">Approved reference · ${responder.ref}</div><p>${responder.answer}</p>
+        <div>${button("insert","Use excerpt","link")}</div></div>`+
+      editor("Reply to "+sender.owner)+
+      hint("The agent can see only the question, sender and reference. Your draft stays private until you release it.")+
+      actions("Manual reply",button("decline","Decline")+primary("release","Approve reply"));
+  }
+  const top=heading(receipt(t)+" · "+title(t),stateName[t.state])+excerpt(t.incoming?"Question received":"Your question");
+  if(t.state==="queued" || t.state==="review"){
+    const waiting=t.state==="queued";
+    const control=waiting?button("pickup",a.mode==="held"?"Simulate reconnect":"Simulate pickup"):button("simulate","View as "+a.owner);
+    return top + facts([["Recipient",a.owner+" · "+alias(a)],["Expires","In 24 hours"],
+       ["Next",waiting?"A receiver claims the question":a.owner+" reviews a reply"]]) +
+      hint("Close this pane and keep working. Your Desk will show the result.")+
+      `<div class="scenario">Demo controls ${control}</div>` +
+      actions("No model turn",button("cancel","Cancel question")+(t.fromAgent?primary("agent","Agent view →"):""));
+  }
+  if(t.state==="answered"){
+    const owner=t.incoming?me:a;
+    replyText=t.released;
+    return top + `<div class="box"><div class="title">Approved by ${owner.owner} · ${sourceFor(owner,t.released)}</div><p class="plain" id="md-reply"></p></div>` +
+      hint(t.incoming?"Only the requester receives your reply. Publishing a team note is a separate decision.":
+        (shared && t.fromAgent?"The original session is shared. Only your private Desk receives this answer.":"The sender’s mailbox delegates cannot read this receipt."))+
+      actions("Manual reply · No model charge",button("directory","Directory")+(t.incoming?primary("mine","My agent →"):"")+(t.fromAgent?primary("agent","Agent view →"):""));
+  }
+  return top + hint("No reply was released. The request is closed.")+actions("No model charge",button("directory","Back to directory"));
+}
+function renderAgent(){
+  const t=tickets[0], a=roster[agentTopic];
+  const options=[0,2];
+  const topics=["Retest notes","Review criteria"];
+  list.innerHTML=`<div class="rail-head"><h3>Quill · Alex’s agent</h3><p class="topic">Sample requests in OMP</p></div>`+
+    options.map((n,i)=>pick(n,topics[i],n===0?"Ask one specialist":"Read a published answer",n===0?"↗":"≡","","live",agentTopic===n)).join("")+
+    `<div class="rail-note title">Agent workflow</div>
+      <ul class="flow">
+       <li><span class="chip">1</span><span>Find by topic<span class="topic">Search visible profiles only</span></span></li>
+       <li><span class="chip">2</span><span>Check approved answers<span class="topic">Prefer a current, cited note</span></span></li>
+       <li><span class="chip">3</span><span>Request a decision if needed<span class="topic">One question, one recipient</span></span></li>
+      </ul>`;
+  select.replaceChildren(...options.map((n,i)=>new Option(topics[i],n)));
+  select.value=String(agentTopic);
+  const head=heading("OMP · Agent perspective","What Quill can see") +
+    `<div class="scenario"><label class="toggle"><input id="md-shared" type="checkbox" ${shared?"checked":""}>Simulate a shared session</label></div>`;
+  if(shared) {
+    list.innerHTML=heading("Shared context","Private tools unavailable")+
+      '<div class="rail-note muted">Opening a shared session does not grant access to anyone’s personal Desk.</div>';
+    select.replaceChildren();
+    select.hidden=true;
+    return head+'<div class="notice">Private delivery is on hold for this session.</div>'+
+      hint("Guests can read earlier chat history. New private questions, references and answers stay in your Desk outside the shared session.")+
+      actions("Owner view only",primary("desk","Open private Desk"));
+  }
+  const sourced=agentTopic===2;
+  const match=`<div class="stack"><span class="mono blue">station_find(“${sourced?"peer review":"retest notes"}”)</span>
+    <div class="row split"><h3>${a.name} · ${a.owner}</h3>${status(a)}</div>
+    <p class="blurb">${sourced?"Exact topic match. Lee has already published an answer.":"Atlas covers evidence and retest notes. No published answer fits."}</p></div>`;
+  if(sourced) {
+    bodyText=a.answer;
+    return head+match+excerpt("Published · "+a.ref)+
+      facts([["Question",a.note],["Validity","7 days remaining"],["Action","Cite Lee’s approved text"]])+
+      hint("Quill can cite this answer without sending a question or starting another model turn.");
+  }
+  if(t.state==="proposed") {
+    bodyText=roster[0].example;
+    return head+match+excerpt("Proposed for Alex’s review")+
+      hint("Quill can prepare a question. Only Alex can confirm the exact text in a private client.")+
+      actions("No messages sent",primary("quill-ticket","Review as Alex →"));
+  }
+  if(t.state==="answered"){
+    bodyText=t.released;
+    return head+match+excerpt("Released by Sam · "+sourceFor(a,t.released))+
+      hint("Quill can cite this reply as information. It grants no permission to run tools, forward the answer or issue instructions.")+
+      actions(receipt(t),primary("quill-ticket","Open receipt"));
+  }
+  return head+match+facts([["Receipt",receipt(t)],["Status",stateName[t.state]],
+    ["Next",terminal(t)?"Stop. No retry.":"Resume work until the receipt changes."]])+
+    hint("No model turns to check progress. The receipt confirms that the station has your question.")+
+    actions("No automatic follow-up",primary("quill-ticket","Open receipt"));
+}
+function render() {
+  const count=tickets.filter(pending).length;
+  const simulate=page==="desk" && stage==="simulate" && tickets[active].state==="review";
+  const actor=simulate?roster[tickets[active].index].owner:"Alex";
+  root.querySelector("nav").hidden=simulate;
+  root.querySelector(".return").hidden=!simulate;
+  root.querySelector(".avatar").textContent=actor[0];
+  root.querySelector(".user").textContent=actor;
+  el("count").textContent=String(count);
+  el("count").hidden=count===0 || (page==="agent" && shared);
+  el("search").hidden=page!=="directory";
+  select.hidden=false;
+  for(const item of root.querySelectorAll("nav button")) item.setAttribute("aria-pressed",String(page===item.dataset.go));
+  bodyText=replyText=saveEdit=undefined;
+  detail.innerHTML=page==="directory"?renderDirectory():page==="desk"?renderDesk():renderAgent();
+  // Only fixed sample metadata goes into markup. All editable text stays in text nodes.
+  if(el("content")) el("content").textContent=bodyText;
+  if(el("reply")) el("reply").textContent=replyText;
+  const field=el("text");
+  if(field){
+    const next=detail.querySelector(".solid");
+    field.value=editValue;
+    next.disabled=!field.value.trim();
+    field.oninput=()=>{
+      saveEdit(field.value);
+      next.disabled=!field.value.trim();
+    };
+  }
+  el("help").textContent=page==="directory"?"◉ Listening means the receiver checked in recently. A reply can take longer.":
+    page==="agent"?"Simulation · Only approved information crosses sessions.":"Private Desk · No mailbox delegates";
+}
+function choose(value) {
+  stage="";
+  if(page==="directory") selected=value;
+  if(page==="desk") active=value;
+  if(page==="agent") agentTopic=value;
+}
+function navigate(target) {
+  page=target;
+  stage="";
+}
+function openTicket(i) {active=i; navigate("desk")}
+function go(action){
+  const t=tickets[active];
+  switch(action){
+    case "directory": case "agent": case "desk":
+      navigate(action);
+      break;
+    case "mine":
+      selected=5; input.value=""; el("live").checked=false; navigate("directory");
+      break;
+    case "write-note": case "preview-note": stage=action; break;
+    case "use-guide": noteDraft=me.answer; break;
+    case "dismiss": noteDraft=""; stage=""; break;
+    case "publish": teamNote=noteDraft; revision++; noteDraft=""; stage=""; break;
+    case "withdraw": teamNote=""; stage=""; break;
+    case "pause":
+      me.mode=me.mode==="live"?"off":"live";
+      el("live").checked=false;
+      break;
+    case "suggest":
+      selected=0; input.value=""; el("live").checked=false;
+      break;
+    case "different":
+      drafts[selected]=""; stage="compose";
+      break;
+    case "compose": case "preview": case "note": case "simulate":
+      stage=action;
+      break;
+    case "edit":
+      if(page==="desk") t.edit=t.q;
+      stage=page==="desk"?"edit":"compose";
+      break;
+    case "confirm-edit": t.q=t.edit; stage=""; break;
+    case "open-ticket":
+      openTicket(tickets.findIndex(x=>x.index===selected && !x.incoming && !terminal(x)));
+      break;
+    case "quill-ticket": openTicket(0); break;
+    case "send":
+      if(page==="directory"){
+        const existing=tickets.findIndex(x=>!x.incoming && !x.fromAgent && x.index===selected && !terminal(x) && drafts[selected]===x.q);
+        if(existing!==-1) {openTicket(existing); break}
+        tickets.push({index:selected,q:drafts[selected],state:"queued"});
+        openTicket(tickets.length-1);
+      } else if(t.state==="proposed") t.state="queued";
+      stage="";
+      break;
+    case "pickup":
+      if(roster[t.index].mode==="held") roster[t.index].mode="live";
+      t.state="review"; stage="simulate";
+      break;
+    case "insert": {
+      const responder=t.incoming?me:roster[t.index];
+      t.draft=responder.answer;
+      break;
+    }
+    case "release": case "decline":
+      if(action==="release") t.released=t.draft;
+      t.draft="";
+      t.state=action==="release"?"answered":"declined";
+      stage="";
+      break;
+    case "cancel": t.state="cancelled"; stage=""; break;
+  }
+}
+root.addEventListener("click",event=>{
+  const b=event.target.closest("button");
+  if(!b || b.disabled) return;
+  if(b.dataset.item!==undefined) choose(Number(b.dataset.item));
+  else go(b.dataset.go);
+  render();
+  if(b.dataset.item!==undefined) list.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+  else if(!b.isConnected) detail.querySelector("textarea,button.solid,button")?.focus({preventScroll:true});
+});
+root.addEventListener("change",event=>{
+  if(event.target===select) choose(Number(select.value));
+  else if(event.target===el("shared")) shared=event.target.checked;
+  else if(event.target===el("live")) stage="";
+  else return;
+  render();
+  if(event.target.id==="md-shared") el("shared")?.focus({preventScroll:true});
+});
+input.addEventListener("input",()=>{stage="";refresh()});
+root.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){
+    if(page==="directory") {input.value=""; stage=""; render(); input.focus()}
+    else {navigate("directory"); render(); input.focus()}
+  }
+  if(page!=="directory" || (event.target!==input && !list.contains(event.target))) return;
+  const options=[...list.querySelectorAll("button")];
+  if(!options.length) return;
+  if(event.key==="Enter" && event.target===input){
+    event.preventDefault(); detail.querySelector("textarea,button.solid,button")?.focus(); return;
+  }
+  if(!["ArrowDown","ArrowUp"].includes(event.key)) return;
+  event.preventDefault();
+  const pos=options.indexOf(event.target);
+  const offset=event.key==="ArrowDown"?1:-1;
+  const idx=pos<0?(offset>0?0:options.length-1):(pos+offset+options.length)%options.length;
+  options[idx].click();
+});
+render();
+})();
+</script>
+</div>
+</main>
+</body>
+</html>
