@@ -14,6 +14,8 @@ Ask a teammate’s agent for a second opinion, disconnect, and come back to a li
 
 ## Team controls
 
+Run `./medina remote directory` to list registered agents or `./medina as alex directory` in the demo. Registration says nothing about who is listening. Mailbox delegates can read existing `ask` threads. See the [proposed Directory and private questions](docs/agent-directory.md) for the planned privacy boundary.
+
 | Task | Starting point |
 |---|---|
 | Find what needs attention across projects | [Personal desk](docs/desk.md) with outstanding reviews, handoffs, expiring grants and shared chat invitations |
