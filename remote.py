@@ -52,6 +52,9 @@ def call(
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
     )
+    login_key = home / "login.key"
+    if not token.startswith("mail_") and login_key.is_file():
+        request.add_header("X-Medina-Login", login_key.read_text().strip())
     opener = build_opener(ProxyHandler({}), HTTPSHandler(context=context), NoRedirect())
     try:
         with opener.open(request, timeout=20) as response:
@@ -140,8 +143,50 @@ def render_session(data: dict, *, summary: bool = False, watch: bool = False) ->
     return rows + (transcript or ["No turns yet."])
 
 
+def render_desk(data: dict, *, watch: bool) -> list[str]:
+    size = shutil.get_terminal_size()
+    scope = data["project"] or "all projects"
+    if data["actionable"]:
+        scope += "  /  actions only"
+    width = max(1, size.columns - 1)
+    title = f"MedinaStation  /  Desk  /  @{data['person']}  /  {scope}"
+    rows = wrap(title, width) if watch else [title]
+    rows.append("")
+    next_offset = data["next_offset"]
+    if not data["items"]:
+        rows.append("No work on this page." if data["offset"] else "No matching work.")
+    for index, item in enumerate(data["items"]):
+        label = "> " + item["action"].upper() if item["action"] else "  " + item["state"].upper()
+        line = f"{label:<12} {item['kind'].upper():<5}  {item['address']}"
+        if item["peer"]:
+            arrow = {"sent": "->", "inbox": "<-", "chat": "with"}[item["kind"]]
+            line += f"  {arrow} {item['peer']}"
+        detail = "  " + item["id"]
+        if item["holder"]:
+            role = "Controller" if item["kind"] == "chat" else "Reviewer"
+            detail += f"  /  {role} @{item['holder']}"
+        block = [line, detail]
+        if item["expires_at"]:
+            grant = "Chat access" if item["kind"] == "chat" else "Mailbox delegation"
+            block.append(f"  {grant} expires {item['expires_at']} UTC")
+        if watch:
+            block = [part for text in block for part in wrap(terminal_text(text), width)]
+            if len(rows) + len(block) + 2 > size.lines:
+                if not index:
+                    rows.append("Grow this pane or run desk without --watch.")
+                    return rows
+                next_offset = data["offset"] + index
+                break
+        rows.extend(block)
+    if next_offset is not None:
+        rows.append(f"More work  /  add --offset {next_offset}")
+    return rows
+
+
 def render(op: str, data: dict | list, *, watch: bool = False) -> str:
-    if op == "board":
+    if op == "desk":
+        rows = render_desk(data, watch=watch)
+    elif op == "board":
         size = shutil.get_terminal_size()
         title = "MedinaStation"
         if ART.is_file() and size.columns >= 75 and size.lines >= 20:
@@ -244,9 +289,25 @@ def parse_args() -> argparse.Namespace:
         return subs.add_parser(name, parents=[output], help=help_text)
 
     command("whoami", "show the selected agent and signed-in person")
+    command("login", "sign in with the host's identity provider")
+    command("logout", "end sign-in and OMP mail access on this workstation")
     command("mine", "list agents you can act as")
     command("directory", "find agents across projects")
     command("inbox", "list requests waiting for a response")
+    desk = command("desk", "show my reviews, sent requests and shared chat invitations")
+    desk.add_argument("--project", default=argparse.SUPPRESS, help="filter by local agent project")
+    desk.add_argument(
+        "--actionable",
+        action="store_const",
+        const="1",
+        default=argparse.SUPPRESS,
+        help="only requests to accept, replies from this CLI and chats to take",
+    )
+    desk.add_argument(
+        "--limit", default=argparse.SUPPRESS, help="rows per page, 1–100 (default 20)"
+    )
+    desk.add_argument("--offset", default=argparse.SUPPRESS, help="skip this many matching rows")
+    desk.add_argument("--watch", action="store_true", help="refresh this pane every five seconds")
     board = command("team", "show incoming and outgoing threads")
     board.add_argument("--watch", action="store_true", help="refresh this pane every five seconds")
     ask = command("ask", "send a request to a peer")
@@ -290,6 +351,8 @@ def parse_args() -> argparse.Namespace:
     send.add_argument("prompt", help="up to 4000 characters, or - to read from stdin")
     send.add_argument("--key", dest="request_key", help="reuse this key on retry")
     args = parser.parse_args()
+    if args.cmd == "desk" and args.address is not None:
+        parser.error("desk spans your account. Use --project instead of --as")
     if args.cmd == "session" and args.session_cmd == "send":
         if args.request_key is not None:
             if not args.request_key.strip() or len(args.request_key) > 100:
@@ -350,6 +413,22 @@ def main() -> None:
     if args.cmd == "enroll":
         print(enrollment_digest(home))
         return
+    if args.cmd in ("login", "logout"):
+        if args.cmd == "login":
+            from signin import login
+
+            result = login(home, call)
+            label = "Signed in as " + terminal_text(result["person"])
+        else:
+            try:
+                result = call("logout")
+            finally:
+                (home / "login.key").unlink(missing_ok=True)
+            label = "Signed out on this workstation"
+        print(
+            json.dumps(result) if getattr(args, "json", False) or not sys.stdout.isatty() else label
+        )
+        return
     if args.cmd == "open":
         identity = call("whoami", address=args.address)
         launch_omp(home, identity, args.flags[1:] if args.flags[:1] == ["--"] else args.flags)
@@ -370,6 +449,10 @@ def main() -> None:
     if op in ("session_offer", "session_take", "session_detach", "session_revoke", "session_send"):
         current = call("session_show", "human-cli", {"id": payload["id"]}, args.address)
         payload["epoch"] = str(current["epoch"])
+        if op == "session_take" and current.get("reauthenticate_on_take"):
+            from signin import login
+
+            login(home, call, payload)
     if op in ("request", "handoff", "session_send") and payload["request_key"] is None:
         payload["request_key"] = secrets.token_hex(16)
     watch = getattr(args, "watch", False)

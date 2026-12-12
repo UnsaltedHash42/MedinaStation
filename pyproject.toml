@@ -3,7 +3,13 @@ name = "medinastation"
 version = "0.1.0"
 description = "Shared agent mailboxes and review handoffs for OMP and Herdr"
 requires-python = ">=3.12"
-dependencies = ["agent-relay", "cryptography", "starlette", "uvicorn"]
+dependencies = [
+    "agent-relay",
+    "cryptography",
+    "pyjwt[crypto]>=2.13,<3",
+    "starlette",
+    "uvicorn",
+]
 
 [tool.uv.sources]
 agent-relay = { git = "https://github.com/harinaralasetty/agent-relay", rev = "3f5c591f6727c45666aa20abfbe519edea27325e" }

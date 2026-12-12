@@ -340,6 +340,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "agent-relay" },
     { name = "cryptography" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "starlette" },
     { name = "uvicorn" },
 ]
@@ -348,6 +349,7 @@ dependencies = [
 requires-dist = [
     { name = "agent-relay", git = "https://github.com/harinaralasetty/agent-relay?rev=3f5c591f6727c45666aa20abfbe519edea27325e" },
     { name = "cryptography" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.13,<3" },
     { name = "starlette" },
     { name = "uvicorn" },
 ]

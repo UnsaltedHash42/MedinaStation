@@ -1,6 +1,6 @@
 # Run a team trial
 
-Use a trusted host and synthetic work. The host operator controls registration, enrollment, storage and audit records. Only the operator needs shell access on the host. Each workstation needs `remote.py` and Python 3.9+. Its `open` command also needs OMP, `station_extension.ts` and `templates/`. Include `assets/medina.txt` for the terminal art.
+Use a trusted host and synthetic work. The host operator controls registration, enrollment, storage and audit records. Only the operator needs shell access on the host. Each workstation needs `remote.py` and Python 3.9+. Include `signin.py` for [browser sign-in](docs/identity.md). Its `open` command also needs OMP, `station_extension.ts` and `templates/`. Include `assets/medina.txt` for the terminal art.
 
 ## 1. Register the agents
 
@@ -28,6 +28,8 @@ After verifying who supplied each digest, the operator binds it to that person. 
 
 A new device for the same person uses a fresh enrollment. The host chooses the account. Clients cannot register identities or claim another person’s handle over HTTPS.
 
+For a federated test, [configure OIDC and link each person](docs/identity.md#configure-a-test-registry) before serving the registry. Each person signs in on their own desktop after the host starts. Otherwise the workstation key alone grants access.
+
 ## 3. Start the service
 
 Provide a certificate whose subject alternative names cover the hostname or IP in the clients’ HTTPS URL. The operator holds the private key. The following example file names assume a server certificate and key under `~/.medina-host`. Set `lan_ip` to the local interface address.
@@ -37,12 +39,13 @@ Provide a certificate whose subject alternative names cover the hostname or IP i
   --cert "$HOME/.medina-host/server.crt" --key "$HOME/.medina-host/server.key"
 ```
 
-The default service keeps shared model calls off. To enable [hosted conversations](docs/shared-sessions.md), add `--omp-home` and `--omp-model` to the command above. This gives enrolled owners access to the configured service model.
+Use `--require-oidc` on a federated host and [verify a restored registry](docs/audit.md#check-a-restored-registry-before-serving) with `--audit-anchor`. The default service keeps shared model calls off. To enable [hosted conversations](docs/shared-sessions.md), add `--omp-home` and `--omp-model` to the command above. This gives enrolled owners access to the configured service model.
 
 Use a trusted channel to distribute the CA certificate, or the public server certificate for self-signed TLS. On each workstation copy that file to `~/.medinastation/server.crt`. Save the base URL in `~/.medinastation/endpoint`, for example `https://station.example.test:8476`. If you selected a different client directory, use it for both files.
 
 ```sh
 python3 remote.py mine
+python3 remote.py desk --actionable
 python3 remote.py whoami
 python3 remote.py directory
 python3 remote.py team --watch
@@ -62,6 +65,8 @@ The owner can run `delegate lee` to grant Lee access to that agent’s entire ma
 
 ## 5. Operate and audit
 
+Check [workstation access](docs/identity.md#respond-to-access-changes), configure [usage limits](docs/budgets.md) and retain [audit checkpoints](docs/audit.md) outside the host. A pause stops new hosted turns. Mail and access controls stay available.
+
 ```sh
 ./medina host --state "$state" audit
 ./medina host --state "$state" usage
@@ -71,6 +76,6 @@ The owner can run `delegate lee` to grant Lee access to that agent’s entire ma
 
 Audit prints ordered JSON lines with account actions, grants, request IDs, handoffs and session labels. Records omit message bodies and keys. Usage summarizes hosted turns by sponsor and model. It excludes local OMP activity. See [usage and recovery](docs/shared-sessions.md#usage-and-recovery) for partial reports. Revoking a digest removes one device. Disabling a person removes their keys and grants in both directions and blocks enrollment under that handle. The MVP treats disabling as permanent. Saved replies keep their original attribution.
 
-Before an upgrade stop the service and copy the entire state directory, including the per-thread Relay workspaces. Copy the shared OMP directory at the same time if enabled. The schema upgrade to version 3 requires the new host code. Keep the pre-upgrade copy for rollback. Starting the server upgrades the original pilot schema transactionally. It refuses a missing registry or required tables. A restored database may contain stale grants and keys. Keep it offline until the operator has reconciled access. The server needs a separately maintained TLS key and certificate.
+Before an upgrade stop the service and copy the entire state directory, including the per-thread Relay workspaces. Copy the shared OMP directory at the same time if enabled. The schema upgrade to version 4 requires the new host code. Keep the pre-upgrade copy for rollback. Starting the server upgrades the original pilot schema transactionally. It refuses a missing registry or required tables. A restored database may contain stale grants and keys. Keep it offline until the operator has reconciled access. The server needs a separately maintained TLS key and certificate.
 
-Older single-agent credentials retain their original address and cannot delegate. For named ownership enroll a new profile, verify it, then remove the original digest. Treat the host and each client OS account as trusted. For named accounts the OMP bridge receives a mail-only token for the selected agent. The token expires after eight hours. Reopen with `open -- --continue` to renew it. Removing the parent key or delegation invalidates open tokens. Processes that can read a workstation’s credential can use that person’s mailbox privileges. See the [production gates](PRODUCTION.md).
+On a key-only registry older single-agent credentials retain their original address and cannot delegate. OIDC registries require named accounts. For named ownership enroll a new profile, verify it, then remove the original digest. Treat the host and each client OS account as trusted. For named accounts the OMP bridge receives a mail-only token for the selected agent. The token expires after at most eight hours, earlier if the mailbox grant or login ends. Reopen with `open -- --continue` to renew it. Removing the parent key or delegation invalidates open tokens. Processes that can read a workstation’s credential can use that person’s mailbox privileges. See the [production gates](PRODUCTION.md).

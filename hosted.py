@@ -18,6 +18,10 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+import budgets
+import desk
+import identity
+import ledger
 from access import (
     UnknownCredential,
     authenticate,
@@ -39,7 +43,7 @@ def grant(root: Path, address: str, digest: str) -> None:
 
 
 def dispatch(
-    root: Path, token: str, data: dict, shared: SharedSessions | None = None
+    root: Path, token: str, data: dict, shared: SharedSessions | None = None, ticket: str = ""
 ) -> tuple[int, object]:
     workload = token.startswith("mail_")
     if not re.fullmatch("(?:mail_)?[a-f0-9]{64}", token):
@@ -56,19 +60,41 @@ def dispatch(
         args = data.get("args", {})
         if not isinstance(args, dict) or any(not isinstance(value, str) for value in args.values()):
             raise TypeError("Expected a tool argument object with string values")
+        if op in ("login_begin", "login_finish", "logout"):
+            return 200, identity.login(s, digest, op, args)
+        if op == "desk":
+            if address is not None:
+                raise ValueError("Desk covers all authorized agents. Omit --as.")
+            with s.transaction():
+                identity.enforce(s, digest, ticket, workload)
+                key = identity.named(s, digest)
+                return 200, desk.overview(s, key["person"], key["device"], args)
         if shared and op in OPERATIONS:
+
+            def check_session() -> None:
+                identity.enforce(
+                    s, digest, ticket, workload, take=args if op == "session_take" else None
+                )
+
+            s.check_access = check_session
             return 200, shared.call(s, digest, op, address, args)
-        if op == "mine":
-            key = s.db.execute(
-                "SELECT person FROM person_keys WHERE digest=?", (digest,)
-            ).fetchone()
-            if key:
-                return 200, authorized(s, key["person"])
-        actor, device = authenticate(s, digest, address, workload=workload)
+        # Resolve the login, device and mailbox from one registry snapshot.
+        with s.db:
+            s.db.execute("BEGIN")
+            identity.enforce(s, digest, ticket, workload)
+            if op == "mine":
+                key = s.db.execute(
+                    "SELECT person FROM person_keys WHERE digest=?", (digest,)
+                ).fetchone()
+                if key:
+                    return 200, authorized(s, key["person"])
+            actor, device = authenticate(s, digest, address, workload=workload)
         s.principal = actor["principal"]
+        s.device = device
         address = actor["address"]
 
         def check_access() -> None:
+            identity.enforce(s, digest, ticket, workload)
             current, active_device = authenticate(s, digest, address, workload=workload)
             if current != actor or active_device != device:
                 raise PermissionError("Access changed during the request")
@@ -101,7 +127,13 @@ def dispatch(
         return 200, tool(s, address, session, op, args)
 
 
-def app(root: Path, runner: Runner | None = None) -> Starlette:
+def app(
+    root: Path,
+    runner: Runner | None = None,
+    *,
+    require_oidc: bool = False,
+    audit_anchor: Path | None = None,
+) -> Starlette:
     station = Station(root, initialize=False)
     with closing(station.db):
         tables = {
@@ -115,6 +147,14 @@ def app(root: Path, runner: Runner | None = None) -> Starlette:
             )
 
         station.upgrade()
+        with station.db:
+            station.db.execute("BEGIN")
+            if require_oidc and not identity.provider(station):
+                raise RuntimeError(
+                    "This host requires OIDC. Configure the registry before serving it."
+                )
+            if audit_anchor is not None:
+                ledger.verify(station.db, ledger.load_checkpoint(audit_anchor))
 
     shared = SharedSessions(root, runner)
 
@@ -136,9 +176,12 @@ def app(root: Path, runner: Runner | None = None) -> Starlette:
             data = json.loads(body)
             if not isinstance(data, dict):
                 raise TypeError("Expected a JSON object")
-            code, result = await run_in_threadpool(dispatch, root, auth[7:], data, shared)
+            ticket = request.headers.get("x-medina-login", "")
+            code, result = await run_in_threadpool(dispatch, root, auth[7:], data, shared, ticket)
         except SessionConflict as exc:
             return JSONResponse({"error": str(exc)}, status_code=409)
+        except budgets.BudgetExceeded as exc:
+            return JSONResponse({"error": str(exc)}, status_code=429)
         except UnknownCredential as exc:
             return JSONResponse({"error": str(exc)}, status_code=401)
         except PermissionError as exc:
@@ -150,7 +193,7 @@ def app(root: Path, runner: Runner | None = None) -> Starlette:
             return JSONResponse({"error": "Mailbox storage unavailable"}, status_code=503)
         except (KeyError, ValueError, TypeError) as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
-        return JSONResponse(result, status_code=code)
+        return JSONResponse(result, status_code=code, headers={"Cache-Control": "no-store"})
 
     return Starlette(routes=[Route("/v1/call", call, methods=["POST"])], lifespan=lifespan)
 
@@ -189,22 +232,37 @@ def main() -> None:
     )
     sub.add_parser("audit", help="print action metadata in sequence order")
     sub.add_parser("usage", help="summarize hosted OMP usage by sponsor and model")
+    budgets.add_commands(sub)
+    identity.add_commands(sub)
+    ledger.add_commands(sub)
     srv = sub.add_parser("serve")
     srv.add_argument("--bind", required=True)
     srv.add_argument("--port", type=int, default=8476)
     srv.add_argument("--cert", required=True)
     srv.add_argument("--key", required=True)
+    srv.add_argument("--require-oidc", action="store_true", help="refuse a key-only registry")
+    srv.add_argument(
+        "--audit-anchor",
+        type=Path,
+        help="verify history against a trusted checkpoint before serving",
+    )
     add_omp_options(srv)
     args = parser.parse_args()
     if args.cmd == "grant":
         grant(args.state, args.address, args.digest)
     elif args.cmd == "enroll":
         provision(args.state, args.digest, person=args.person)
-    elif args.cmd in ("disable", "revoke", "audit", "usage"):
+    elif args.cmd != "serve":
         station = Station(args.state, initialize=False)
         with closing(station.db):
             station.upgrade()
-            if args.cmd == "disable":
+            if args.cmd == "budget":
+                budgets.run_command(station, args)
+            elif args.cmd == "identity":
+                identity.run_command(station, args)
+            elif args.cmd.startswith("audit-"):
+                ledger.run_command(station, args)
+            elif args.cmd == "disable":
                 disable(station, args.person)
             elif args.cmd == "revoke":
                 revoke(station, args.digest)
@@ -218,7 +276,12 @@ def main() -> None:
                     print(json.dumps(dict(row)))
     else:
         uvicorn.run(
-            app(args.state, shared_runner(args)),
+            app(
+                args.state,
+                shared_runner(args),
+                require_oidc=args.require_oidc,
+                audit_anchor=args.audit_anchor,
+            ),
             host=args.bind,
             port=args.port,
             ssl_certfile=args.cert,

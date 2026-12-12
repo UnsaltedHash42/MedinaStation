@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
 
-from access import UnknownCredential, authorized, checked_handle
+import identity
+from access import authorized, checked_handle
+from budgets import check_dispatch
 from station import Station, string
 
 
@@ -44,21 +46,25 @@ class SessionConflict(Exception):
     pass
 
 
+SESSION_ACCESS = """
+    FROM shared_sessions c JOIN agents a ON a.id=c.agent
+    JOIN people owner ON owner.handle=a.owner AND owner.disabled=0
+    LEFT JOIN people guest ON guest.handle=c.guest AND guest.disabled=0
+                          AND c.expires_at>CURRENT_TIMESTAMP
+    LEFT JOIN person_keys k ON k.device=c.controller_device
+                          AND k.person IN (a.owner, guest.handle)
+    WHERE :person IN (a.owner,guest.handle)
+"""
+
+
 def _visible(s: Station, device: str, sid: str | None = None) -> list[dict]:
-    # Evaluate expiry, account status and device revocation on every read and write.
     rows = s.db.execute(
-        """SELECT c.id,c.title,c.omp_id,c.epoch,c.created_at,a.address,a.owner,
-                  guest.handle AS guest,c.expires_at,c.offered,
-                  k.person AS controller,k.device AS writer
-           FROM shared_sessions c JOIN agents a ON a.id=c.agent
-           JOIN people owner ON owner.handle=a.owner AND owner.disabled=0
-           LEFT JOIN people guest ON guest.handle=c.guest AND guest.disabled=0
-                                 AND c.expires_at>CURRENT_TIMESTAMP
-           LEFT JOIN person_keys k ON k.device=c.controller_device
-                                 AND k.person IN (a.owner, guest.handle)
-           WHERE ? IN (a.owner,guest.handle) AND (? IS NULL OR c.id=?)
-           ORDER BY c.rowid DESC""",
-        (s.principal, sid, sid),
+        f"""SELECT c.id,c.title,c.omp_id,c.epoch,c.created_at,a.address,a.owner,
+                   guest.handle AS guest,c.expires_at,c.offered,
+                   k.person AS controller,k.device AS writer
+            {SESSION_ACCESS} AND (:sid IS NULL OR c.id=:sid)
+            ORDER BY c.rowid DESC""",
+        {"person": s.principal, "sid": sid},
     )
     sessions = []
     for row in rows:
@@ -76,6 +82,8 @@ def _snapshot(s: Station, device: str, sid: str) -> dict:
     if not visible:
         raise PermissionError("No access to this conversation")
     item = visible[0]
+    if identity.provider(s):
+        item["reauthenticate_on_take"] = True
     turns = s.db.execute(
         """SELECT id,request_key,sponsor,prompt,answer,model,usage,status,created_at
            FROM shared_turns WHERE session_id=? ORDER BY rowid""",
@@ -171,16 +179,7 @@ class SharedSessions:
         self, s: Station, digest: str, op: str, address: str | None, args: dict
     ) -> dict | list:
         with s.transaction():
-            key = s.db.execute(
-                """SELECT k.device,k.person FROM person_keys k JOIN people p ON k.person=p.handle
-                   WHERE k.digest=? AND p.disabled=0""",
-                (digest,),
-            ).fetchone()
-            if not key:
-                if s.db.execute("SELECT 1 FROM client_keys WHERE digest=?", (digest,)).fetchone():
-                    raise PermissionError("A named workstation is required")
-                raise UnknownCredential("Unknown or revoked credential")
-            s.principal, device = key["person"], key["device"]
+            device = identity.named(s, digest)["device"]
             if op == "session_list":
                 return _visible(s, device)
             if op == "session_new":
@@ -243,6 +242,7 @@ class SharedSessions:
                 raise SessionConflict("Host model configuration changed. Start a new conversation.")
             if item["omp_id"] and not binding["checkpoint"]:
                 raise SessionConflict("Missing conversation checkpoint")
+            accepted_at = check_dispatch(s, item["address"])
             if (
                 s.db.execute("SELECT count(*) FROM shared_turns WHERE status='running'").fetchone()[
                     0
@@ -252,9 +252,9 @@ class SharedSessions:
                 raise SessionConflict("Shared OMP workers are busy")
             turn_id = str(uuid4())
             s.db.execute(
-                """INSERT INTO shared_turns(id,session_id,request_key,sponsor,prompt,model,status)
-                   VALUES(?,?,?,?,?,?,'running')""",
-                (turn_id, sid, retry, s.principal, prompt, self.runner.model),
+                """INSERT INTO shared_turns(id,session_id,request_key,sponsor,prompt,model,device,status,created_at)
+                   VALUES(?,?,?,?,?,?,?,'running',?)""",
+                (turn_id, sid, retry, s.principal, prompt, self.runner.model, device, accepted_at),
             )
             s.db.execute("UPDATE shared_sessions SET epoch=epoch+1 WHERE id=?", (sid,))
             s.record("session_turn_started", item["address"], request_id=turn_id, session=sid)
@@ -304,7 +304,7 @@ class SharedSessions:
     @staticmethod
     def _finish(s: Station, turn_id: str, result: dict | None) -> None:
         row = s.db.execute(
-            """SELECT t.sponsor,t.session_id,a.address FROM shared_turns t
+            """SELECT t.sponsor,t.device,t.session_id,a.address FROM shared_turns t
                JOIN shared_sessions c ON t.session_id=c.id JOIN agents a ON c.agent=a.id
                WHERE t.id=? AND t.status='running'""",
             (turn_id,),
@@ -324,4 +324,5 @@ class SharedSessions:
             (status, data.get("answer"), json.dumps(data.get("usage")), turn_id),
         )
         s.principal = row["sponsor"]
+        s.device = row["device"]
         s.record("session_turn_" + status, row["address"], request_id=turn_id, session=sid)

@@ -1,7 +1,7 @@
 export UV_PROJECT_ENVIRONMENT := $(CURDIR)/.pilot/medina-venv
 export PYTHONDONTWRITEBYTECODE := 1
 
-.PHONY: test proof proof-herdr proof-https proof-team proof-session proof-vm
+.PHONY: test proof proof-herdr proof-https proof-team proof-session proof-vm proof-enterprise
 test:
 	uv run --locked python -B -m unittest discover -s tests -p 'test_*.py' -v
 
@@ -21,4 +21,7 @@ proof-session:
 	uv run --locked python -B tests/session_proof.py
 
 proof-vm:
-	uv run --locked python -B tests/session_vm_proof.py
+	uv run --locked python -B -m unittest discover -s tests -p 'session_vm_proof.py' -v
+
+proof-enterprise:
+	uv run --locked python -B -m unittest discover -s tests -p 'enterprise_proof.py' -v

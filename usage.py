@@ -1,6 +1,8 @@
 """Host-local usage of shared OMP conversations."""
 
 import json
+import sqlite3
+from datetime import date
 from itertools import groupby
 from operator import itemgetter
 
@@ -9,23 +11,46 @@ from station import Station
 COUNTERS = ("input", "output", "cacheRead", "cacheWrite")
 
 
-def shared_usage(s: Station) -> list[dict]:
-    """Group by the sponsor at dispatch and model.
+def measured_counts(raw: str | None) -> dict[str, int]:
+    try:
+        data = json.loads(raw or "null")
+    except (ValueError, TypeError, RecursionError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {key: data[key] for key in COUNTERS if type(data.get(key)) is int and data[key] >= 0}
 
-    Only completed turns contribute to usage. Each subtotal is null until a
-    turn reports that counter. Reported counts show the coverage of each
-    subtotal. Missing usage counts completed turns missing at least one counter.
-    """
+
+def shared_usage(s: Station) -> list[dict]:
+    """Group by the sponsor at dispatch and model."""
     rows = s.db.execute(
         "SELECT sponsor,model,status,usage FROM shared_turns ORDER BY sponsor,model"
     )
+    return _summarize(rows, ("sponsor", "model"))
+
+
+def project_usage(s: Station, start: date, through: date) -> list[dict]:
+    """Report hosted turns by sponsor, session project and model over inclusive UTC dates."""
+    if start > through:
+        raise ValueError("The start date must be on or before the end date")
+    rows = s.db.execute(
+        """SELECT t.sponsor,a.project,t.model,t.status,t.usage
+           FROM shared_turns t JOIN shared_sessions c ON c.id=t.session_id
+           JOIN agents a ON a.id=c.agent WHERE t.created_at BETWEEN ? AND ?
+           ORDER BY t.sponsor,a.project,t.model""",
+        (start.isoformat(), through.isoformat() + " 23:59:59"),
+    )
+    return _summarize(rows, ("sponsor", "project", "model"))
+
+
+def _summarize(rows: sqlite3.Cursor, fields: tuple[str, ...]) -> list[dict]:
+    """Only completed turns contribute usage. Null counters mean no measurement."""
     report = []
-    for (sponsor, model), turns in groupby(rows, itemgetter("sponsor", "model")):
+    for values, turns in groupby(rows, itemgetter(*fields)):
         totals = dict.fromkeys(COUNTERS)
         reported = dict.fromkeys(COUNTERS, 0)
         group = {
-            "sponsor": sponsor,
-            "model": model,
+            **dict(zip(fields, values, strict=True)),
             "complete": 0,
             "running": 0,
             "uncertain": 0,
@@ -37,19 +62,11 @@ def shared_usage(s: Station) -> list[dict]:
             group[turn["status"]] += 1
             if turn["status"] != "complete":
                 continue
-            try:
-                data = json.loads(turn["usage"] or "null")
-            except (ValueError, TypeError, RecursionError):
-                data = None
-            missing = False
-            for key in COUNTERS:
-                value = data.get(key) if isinstance(data, dict) else None
-                if type(value) is not int or value < 0:
-                    missing = True
-                    continue
+            counts = measured_counts(turn["usage"])
+            for key, value in counts.items():
                 totals[key] = (totals[key] or 0) + value
                 reported[key] += 1
-            if missing:
+            if len(counts) != len(COUNTERS):
                 group["missing_usage"] += 1
         report.append(group)
     return report

@@ -1,4 +1,4 @@
-"""Run Sam's side of both HTTPS proofs on a disposable, host-only macOS Tart guest."""
+"""Run Sam's side of the HTTPS proofs on a disposable, host-only macOS Tart guest."""
 
 import ipaddress
 import os
@@ -7,11 +7,14 @@ import sys
 import unittest
 from uuid import uuid4
 
+import enterprise_proof
 import https_proof
 import session_proof
 
 
-class TwoWorkstations(session_proof.SessionHandoff, https_proof.HostedExchange):
+class TwoWorkstations(
+    session_proof.SessionHandoff, https_proof.HostedExchange, enterprise_proof.EnterpriseProof
+):
     def setUp(self) -> None:
         address = ipaddress.IPv4Address(os.environ["MEDINA_TEST_HOST"])
         if not address.is_private or address.is_loopback or address.is_unspecified:
@@ -22,7 +25,9 @@ class TwoWorkstations(session_proof.SessionHandoff, https_proof.HostedExchange):
         self.tart = ["tart", "exec", self.vm]
         subprocess.run([*self.tart, "/bin/mkdir", "-m", "700", self.guest], check=True, timeout=30)
         self.addCleanup(self.cleanup_guest)
-        self.copy_guest("remote.py", (https_proof.ROOT / "remote.py").read_bytes())
+        for name in ("remote.py", "signin.py", "tests/scripted_browser.py"):
+            source = https_proof.ROOT / name
+            self.copy_guest(source.name, source.read_bytes())
         super().setUp()
         self.copy_guest("server.crt", self.cert.read_bytes())
         print("Sam enrolled in the guest. Alex and the HTTPS host run on the Mac.")
@@ -37,7 +42,16 @@ class TwoWorkstations(session_proof.SessionHandoff, https_proof.HostedExchange):
         )
 
     def cleanup_guest(self) -> None:
-        files = ("remote.py", "server.crt", "client.key", "endpoint")
+        files = (
+            "remote.py",
+            "signin.py",
+            "scripted_browser.py",
+            "server.crt",
+            "issuer.crt",
+            "client.key",
+            "login.key",
+            "endpoint",
+        )
         subprocess.run(
             [*self.tart, "/bin/rm", "-f", *(f"{self.guest}/{name}" for name in files)],
             check=True,
@@ -48,16 +62,19 @@ class TwoWorkstations(session_proof.SessionHandoff, https_proof.HostedExchange):
     def run_cli(self, *cmd, profile=None, denied=None):
         if profile != "sam":
             return super().run_cli(*cmd, profile=profile, denied=denied)
-        self.assertEqual(cmd[:3], (sys.executable, "-B", "remote.py"))
+        self.assertEqual(cmd[:2], (sys.executable, "-B"))
+        self.assertIn(cmd[2], ("remote.py", "tests/scripted_browser.py"))
+        script = cmd[2].split("/")[-1]
         # Generate the key in the guest. Only the enrollment digest crosses back.
         return super().run_cli(
             *self.tart,
             "/usr/bin/env",
             "-i",
             f"MEDINA_CLIENT={self.guest}",
+            f"SSL_CERT_FILE={self.guest}/issuer.crt",
             "/usr/bin/python3",
             "-B",
-            f"{self.guest}/remote.py",
+            f"{self.guest}/{script}",
             *cmd[3:],
             denied=denied,
         )
@@ -68,6 +85,8 @@ class TwoWorkstations(session_proof.SessionHandoff, https_proof.HostedExchange):
         return super().enroll(profile, person)
 
     def start_host(self, *options):
+        if hasattr(self, "provider"):
+            self.copy_guest("issuer.crt", self.provider.ca.read_bytes())
         server = super().start_host(*options)
         self.copy_guest("endpoint", (self.root / "sam" / "endpoint").read_bytes())
         return server

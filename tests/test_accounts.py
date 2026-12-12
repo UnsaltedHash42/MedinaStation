@@ -150,7 +150,15 @@ class AccountTests(NamedProfiles):
         self.call("sam", "accept", id=req)
         answer = self.call("sam", "reply", id=req, answer="archive")
         with closing(sqlite3.connect(self.root / "station.db")) as db:
+            db.execute("DROP INDEX requests_recipient")
             for table in (
+                "event_hashes",
+                "dispatch_limits",
+                "dispatch_state",
+                "login_tokens",
+                "login_attempts",
+                "identity_links",
+                "identity_provider",
                 "shared_turns",
                 "shared_sessions",
                 "mail_tokens",
@@ -205,3 +213,13 @@ class AccountTests(NamedProfiles):
         self.call("second", "inbox")
         revoke(self.station, self.digest("lee"))
         self.call("second", "inbox", expected=401)
+
+    def test_renewal_does_not_extend_an_existing_workload_token(self):
+        self.call("sam", "delegate", person="lee")
+        self.station.db.execute("UPDATE delegates SET expires_at=datetime('now','+10 minutes')")
+        expiry = self.station.db.execute("SELECT expires_at FROM delegates").fetchone()[0]
+        self.client_keys["omp"] = self.call("lee", "open_omp", address=self.reviewer)["token"]
+        self.call("sam", "delegate", person="lee")
+        self.assertEqual(
+            self.station.db.execute("SELECT expires_at FROM mail_tokens").fetchone()[0], expiry
+        )

@@ -1,6 +1,6 @@
 # MedinaStation flows
 
-[Open the six-page mailbox guide](MedinaStation-flows.pdf) · [Hosted conversation handoff](shared-sessions.md#what-crosses-the-network) · [Run the local demo](../README.md#try-it-on-one-machine)
+[Open the six-page mailbox guide](MedinaStation-flows.pdf) · [Browser sign-in](identity.md#what-the-host-checks) · [Hosted conversation handoff](shared-sessions.md#what-crosses-the-network) · [Run the local demo](../README.md#try-it-on-one-machine)
 
 An **agent** has a UUID, an owner and a project. A **session** is one OMP conversation or CLI context. A **thread** holds a question and its reply. In Lucidchart, open **Diagram as Code** and choose **New diagram**. Paste one block’s contents without the Markdown fences. Edit the code there to update the diagram. [Lucidchart instructions](https://help.lucid.co/hc/en-us/articles/29549366940948-Diagram-as-code-with-Mermaid-in-Lucidchart)
 

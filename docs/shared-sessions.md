@@ -32,7 +32,7 @@ sequenceDiagram
     H-->>S: Denied
 ```
 
-The host authenticates each API call with an enrolled workstation credential. It never asks Sam for Alex’s key. Taking control currently requires an explicit command on an enrolled device. There is no fresh sign-in or MFA challenge.
+The host authenticates each API call with an enrolled workstation credential. It never asks Sam for Alex’s key. Taking control requires an explicit command. When the host requires [browser sign-in](identity.md), each takeover also needs a fresh check for the exact conversation and revision.
 
 ## Try the handoff without a provider account
 
@@ -40,7 +40,7 @@ Run `make proof-session` from the checkout with uv, OpenSSL and OMP on the host.
 
 ## Enable hosted chat
 
-The default host keeps model calls off. Use a trusted Unix host with a dedicated service user. The integration has been exercised with OMP 18.3.3. Create a private service directory outside the checkout. Give it its own `models.yml` for a single trusted provider. Use a local model endpoint or a test service account with a spending limit. Every enrolled owner can start conversations using that account. The host allows two active turns across the registry and has no per-person spending cap.
+The default host keeps model calls off. Use a trusted Unix host with a dedicated service user. The integration has been exercised with OMP 18.3.3. Create a private service directory outside the checkout. Give it its own `models.yml` for a single trusted provider. Use a local model endpoint or a test service account with a spending limit. Every enrolled owner can start conversations using that account. The host allows two active turns across the registry. Operators can configure [daily turn caps and token thresholds](budgets.md) for each person and project. There is no dollar cap.
 
 ```sh
 umask 077
@@ -121,6 +121,6 @@ Stop the single host before backing up the registry, Relay workspaces and privat
 
 ## Repeat on two workstations
 
-Use a disposable macOS Tart guest with the guest agent and Python 3.9+ installed. Start it with `--net-host`. Set `MEDINA_TEST_VM` to the running guest name and `MEDINA_TEST_HOST` to the Mac’s IPv4 address on that private bridge. From the checkout run `make proof-vm`. The test binds HTTPS only to that address and uses an ephemeral port. It copies the client, public certificate and endpoint into a new temporary guest directory. The guest creates Sam’s key and returns its digest. The test removes the guest files on exit.
+Use a disposable macOS Tart guest with the guest agent and Python 3.9+ installed. Start it with `--net-host`. Set `MEDINA_TEST_VM` to the running guest name and `MEDINA_TEST_HOST` to the Mac’s IPv4 address on that private bridge. From the checkout run `make proof-vm`. The test binds the HTTPS services to that address on ephemeral ports. It copies the client, scripted browser helper, public certificates and endpoint into a new temporary guest directory. The guest creates Sam’s key and returns its digest. The test removes the guest files on exit.
 
-This runs both the two-way mailbox exchange and the hosted conversation handoff. It checks a server restart, stale writers, a second device, revocation, audit and token totals. One operator controls both profiles. A trial with two independent people remains a [release gate](../PRODUCTION.md).
+This runs the two-way mailbox exchange, hosted conversation handoff and [OIDC and usage trial](identity.md). The synthetic browser receives a loopback callback on each workstation. It checks a server restart, stale writers, a second device, revocation, audit and token totals. One operator controls both profiles. A trial with two independent people remains a [release gate](../PRODUCTION.md).

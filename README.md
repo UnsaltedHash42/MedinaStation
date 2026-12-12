@@ -8,9 +8,20 @@
 
 Ask a teammate’s agent for a second opinion, disconnect, and come back to a linked answer. An owner can give another person access to one agent’s mailbox and hand off an accepted review. The thread keeps both agent addresses. The activity log records who took each action.
 
-**MVP for trusted testers.** The default mailbox workflow keeps OMP and provider logins on each workstation. With hosted chat enabled, an owner can invite one teammate to read a conversation and take the next turn from another device. The host records the person and available usage for each turn. Live terminal control, corporate SSO and provider billing reconciliation remain open. [Release criteria](PRODUCTION.md)
+**MVP for trusted testers.** The default mailbox workflow keeps OMP and provider logins on each workstation. With hosted chat enabled, an owner can invite one teammate to read a conversation and take the next turn from another device. The host records the person and available usage for each turn. Optional OIDC requires browser sign-in and fresh authentication at takeover. Live terminal control, real tenant validation and provider billing reconciliation remain open. [Release criteria](PRODUCTION.md)
 
 [Visual guide (PDF)](docs/MedinaStation-flows.pdf) · [Six mailbox diagrams](docs/flows.md) · [Shared session flow and setup](docs/shared-sessions.md)
+
+## Team controls
+
+| Task | Starting point |
+|---|---|
+| Find what needs attention across projects | [Personal desk](docs/desk.md) with outstanding reviews, handoffs, expiring grants and shared chat invitations |
+| Require a named sign-in | [OIDC enrollment](docs/identity.md), fresh takeover, account suspension and per-device revocation |
+| Control model usage | [Daily limits](docs/budgets.md) by person and project, pause and resume, dated token reports |
+| Review changes | [Audit export](docs/audit.md), verification and independently retained checkpoints |
+
+Run `make proof-enterprise` to exercise the controls together with a synthetic issuer and scripted model. The test creates an isolated registry and leaves existing accounts alone.
 
 ## Try it on one machine
 
@@ -42,7 +53,7 @@ thread=PASTE_THREAD_UUID
 ./medina as alex thread "$thread"
 ```
 
-Alex sees Sam’s reviewer as the sender and Lee as the person who accepted the work. Run `./medina as alex team --watch` in a third pane for a live board. Run `./medina remote art` for the [ASCII station](assets/medina.txt).
+Alex sees Sam’s reviewer as the sender and Lee as the person who accepted the work. Run `./medina as sam desk --actionable --watch` in a third pane to see what Sam can do next. Use `./medina as alex team --watch` for a live board. Run `./medina remote art` for the [ASCII station](assets/medina.txt).
 
 All three profiles live under `.pilot/demo` on the same OS account. Restarting the demo preserves its mail. Anyone who can read that directory can use all three profiles. For a team trial each person should enroll on their own workstation. [Host and enroll clients](HOSTING.md)
 
@@ -69,7 +80,8 @@ Ask Alex’s writer to find Sam’s reviewer in the directory and send a questio
 | `make test` | Registry upgrade, authorization, handoff, expiry, revocation, client output, retries and delivery failures |
 | `make proof-https` | Real TLS server restart, three synthetic people, four workstation credentials, two-way mail, delegated work and offboarding. Requires OpenSSL. |
 | `make proof-session` | Hosted OMP context across restart, transfer, revocation, retries, audit and per-person usage. Requires OpenSSL and OMP. |
-| `make proof-vm` | Repeat both HTTPS proofs with Sam on a [separate macOS VM](docs/shared-sessions.md#repeat-on-two-workstations). |
+| `make proof-enterprise` | Real HTTPS and OIDC with a scripted browser, fresh takeover, usage controls, suspension and audit. Requires OpenSSL and OMP. |
+| `make proof-vm` | Repeat all three HTTPS proofs with Sam on a [separate macOS VM](docs/shared-sessions.md#repeat-on-two-workstations). |
 | `make proof-team` | Two OMP clients inside Herdr Core against the HTTPS server with a scripted model. Requires OpenSSL, OMP and `hc`. |
 | `make proof` or `make proof-herdr` | Original local mailbox integration with a scripted model |
 

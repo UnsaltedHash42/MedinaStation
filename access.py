@@ -53,9 +53,8 @@ def provision(
                 raise ValueError("Credential already assigned")
             if person is not None:
                 s.db.execute("INSERT OR IGNORE INTO people(handle) VALUES(?)", (person,))
-                s.db.execute(
-                    "INSERT INTO person_keys VALUES(?,?,?)", (digest, person, str(uuid4()))
-                )
+                s.device = str(uuid4())
+                s.db.execute("INSERT INTO person_keys VALUES(?,?,?)", (digest, person, s.device))
                 s.record("enroll", subject=person)
             else:
                 s.db.execute("INSERT INTO client_keys VALUES(?,?)", (digest, address))
@@ -65,12 +64,13 @@ def provision(
 def revoke(s: Station, digest: str) -> None:
     with s.transaction():
         account = s.db.execute(
-            "DELETE FROM person_keys WHERE digest=? RETURNING person", (digest,)
+            "DELETE FROM person_keys WHERE digest=? RETURNING person,device", (digest,)
         ).fetchone()
         agent = s.db.execute(
             "DELETE FROM client_keys WHERE digest=? RETURNING address", (digest,)
         ).fetchone()
         if account or agent:
+            s.device = account["device"] if account else None
             s.record(
                 "revoke_key",
                 agent["address"] if agent else None,
@@ -104,16 +104,21 @@ def disable(s: Station, person: str) -> None:
         s.record("disable", subject=person)
 
 
+MAILBOX_ACCESS = """
+    FROM agents a JOIN people p ON p.handle=:person AND p.disabled=0
+    JOIN people owner ON owner.handle=a.owner AND owner.disabled=0
+    LEFT JOIN delegates d ON d.agent=a.id AND d.person=p.handle AND d.expires_at>CURRENT_TIMESTAMP
+    WHERE (p.handle=a.owner OR d.person IS NOT NULL)
+"""
+
+
 def authorized(s: Station, person: str, address: str | None = None) -> list[dict]:
     rows = s.db.execute(
-        """SELECT a.*, p.handle AS principal,
-                  CASE WHEN a.owner=p.handle THEN 'owner' ELSE 'delegate' END AS access
-           FROM agents a JOIN people p ON p.handle=? AND p.disabled=0
-           JOIN people owner ON owner.handle=a.owner AND owner.disabled=0
-           LEFT JOIN delegates d ON d.agent=a.id AND d.person=p.handle AND d.expires_at>CURRENT_TIMESTAMP
-           WHERE (p.handle=a.owner OR d.person IS NOT NULL) AND (? IS NULL OR a.address=?)
-           ORDER BY a.address""",
-        (person, address, address),
+        f"""SELECT a.*, p.handle AS principal,
+                   CASE WHEN a.owner=p.handle THEN 'owner' ELSE 'delegate' END AS access
+            {MAILBOX_ACCESS} AND (:address IS NULL OR a.address=:address)
+            ORDER BY a.address""",
+        {"person": person, "address": address},
     )
     return [dict(row) for row in rows]
 
@@ -125,8 +130,19 @@ def issue_mail_token(s: Station, actor: dict, device: str | None) -> dict:
     with s.transaction():
         s.db.execute("DELETE FROM mail_tokens WHERE expires_at<=CURRENT_TIMESTAMP")
         s.db.execute(
-            """INSERT INTO mail_tokens VALUES(?,?,?,datetime('now','+8 hours'))""",
-            (hashlib.sha256(token.encode()).hexdigest(), device, actor["id"]),
+            """INSERT INTO mail_tokens VALUES(?,?,?,min(coalesce(
+               (SELECT datetime(expires,'unixepoch') FROM login_tokens WHERE device=?),
+               datetime('now','+8 hours')),coalesce(
+               (SELECT expires_at FROM delegates WHERE agent=? AND person=?),
+               datetime('now','+8 hours'))))""",
+            (
+                hashlib.sha256(token.encode()).hexdigest(),
+                device,
+                actor["id"],
+                device,
+                actor["id"],
+                actor["principal"],
+            ),
         )
         s.record("open_omp", actor["address"])
     return {"token": token}

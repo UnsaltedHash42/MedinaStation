@@ -10,6 +10,8 @@ from uuid import uuid4
 
 from agent_relay import PeerSpec, Workspace
 
+import ledger
+
 
 def string(value: object, label: str, limit: int) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > limit:
@@ -20,6 +22,7 @@ def string(value: object, label: str, limit: int) -> str:
 class Station:
     def __init__(self, root: Path, *, initialize: bool = True) -> None:
         self.principal: str | None = None
+        self.device: str | None = None
         self.check_access: Callable[[], None] | None = None
         self.root = root.resolve()
         if initialize:
@@ -52,7 +55,7 @@ class Station:
         """Upgrade older local and hosted registries under the same writer lock."""
         with self.transaction():
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 3:
+            if version > 4:
                 raise RuntimeError("Registry requires a newer MedinaStation version")
             if version == 0:
                 for column in ("requested_by", "accepted_by", "assigned_to"):
@@ -95,7 +98,33 @@ class Station:
                     UNIQUE(session_id, request_key))""")
                 self.db.execute("""CREATE UNIQUE INDEX one_unfinished_turn
                     ON shared_turns(session_id) WHERE status!='complete'""")
-                self.db.execute("PRAGMA user_version=3")
+            if version < 4:
+                import budgets
+
+                self.db.execute("ALTER TABLE events ADD COLUMN device TEXT")
+                self.db.execute("ALTER TABLE shared_turns ADD COLUMN device TEXT")
+                self.db.execute("CREATE INDEX requests_recipient ON requests(recipient)")
+                # Existing delegate tokens must stop at the original grant boundary.
+                self.db.execute("""UPDATE mail_tokens AS m SET expires_at=min(m.expires_at,d.expires_at)
+                    FROM person_keys k JOIN delegates d ON d.person=k.person
+                    WHERE m.device=k.device AND m.agent=d.agent""")
+                ledger.migrate(self.db)
+                budgets.migrate(self.db)
+                self.db.execute("""CREATE TABLE identity_provider (
+                    id INTEGER PRIMARY KEY CHECK(id=1), config TEXT)""")
+                self.db.execute("INSERT INTO identity_provider VALUES(1,NULL)")
+                self.db.execute("""CREATE TABLE identity_links (
+                    person TEXT PRIMARY KEY REFERENCES people(handle),
+                    issuer TEXT NOT NULL, subject TEXT NOT NULL, suspended INTEGER NOT NULL DEFAULT 0,
+                    UNIQUE(issuer,subject))""")
+                self.db.execute("""CREATE TABLE login_attempts (
+                    device TEXT PRIMARY KEY REFERENCES person_keys(device) ON DELETE CASCADE,
+                    nonce TEXT NOT NULL, started INTEGER NOT NULL, take_id TEXT, epoch TEXT)""")
+                self.db.execute("""CREATE TABLE login_tokens (
+                    device TEXT PRIMARY KEY REFERENCES person_keys(device) ON DELETE CASCADE,
+                    digest TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL,
+                    take_id TEXT, epoch TEXT, take_until INTEGER)""")
+                self.db.execute("PRAGMA user_version=4")
             for table in (
                 "people",
                 "person_keys",
@@ -105,6 +134,13 @@ class Station:
                 "handoffs",
                 "shared_sessions",
                 "shared_turns",
+                "identity_provider",
+                "identity_links",
+                "login_attempts",
+                "login_tokens",
+                "dispatch_limits",
+                "dispatch_state",
+                "event_hashes",
             ):
                 if not self.db.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
@@ -120,10 +156,14 @@ class Station:
         request_id: str | None = None,
         session: str | None = None,
     ) -> None:
-        self.db.execute(
-            "INSERT INTO events(actor,action,address,subject,request_id,session) VALUES(?,?,?,?,?,?)",
-            (self.principal, action, address, subject, request_id, session),
+        if not self.db.in_transaction:
+            raise RuntimeError("Audit events must be part of the action transaction")
+        result = self.db.execute(
+            """INSERT INTO events(actor,action,address,subject,request_id,session,device)
+               VALUES(?,?,?,?,?,?,?)""",
+            (self.principal, action, address, subject, request_id, session, self.device),
         )
+        ledger.append_event(self.db, result.lastrowid)
 
     @contextmanager
     def transaction(self):
