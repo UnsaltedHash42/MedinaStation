@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MedinaStation | Quick reference</title>
+<link rel="icon" href="../assets/medina-mark.svg">
+<style>
+:root {
+  color-scheme:light;
+  --navy:#0c1b36; --ink:#142745; --body:#324969; --line:#cfdae7;
+  --amber:#ffb643; --blue:#105da3; --tint:#eff5fb;
+  --mono:Menlo,Consolas,"Liberation Mono",monospace;
+}
+* { box-sizing:border-box }
+body { margin:0; font:16px/1.45 "Helvetica Neue",Arial,sans-serif; color:var(--body); background:#e8edf4 }
+main { max-width:900px; margin:auto; padding:20px }
+nav,header,footer,.row { display:flex; align-items:center; justify-content:space-between; gap:12px }
+nav { flex-wrap:wrap; justify-content:start; column-gap:22px; padding:2px 0 18px }
+#print { margin-left:auto }
+a,button { color:var(--blue); font:600 14px/1.4 "Helvetica Neue",Arial,sans-serif; text-underline-offset:3px }
+button { padding:7px 13px; cursor:pointer; background:white; border:1px solid #a2b8cf; border-radius:6px }
+button:hover { background:var(--tint) }
+button:focus-visible,input:focus-visible,a:focus-visible { outline:3px solid #1b79d0; outline-offset:3px }
+article { background:white; box-shadow:0 6px 25px #14274514; margin-bottom:24px; overflow:hidden; border-radius:12px }
+header { background:var(--navy); color:white; padding:12px 5% 12px 3.4% }
+header img { display:block; width:218px; max-width:63% }
+.label,header,footer { font:600 12px/1.4 var(--mono); letter-spacing:.09em; text-transform:uppercase }
+header b { color:var(--amber) }
+.hero { width:100%; height:clamp(118px,24vw,212px); display:block; object-fit:cover; object-position:center 51% }
+.content { padding:36px 6% 0 }
+h1,h2,h3,p,pre { margin:0 }
+h1,h2,h3,strong { color:var(--navy) }
+h1,h2 { font-size:clamp(32px,5.5vw,46px); letter-spacing:-.045em; line-height:1.1; margin:0 0 10px }
+h3 { font-size:20px; letter-spacing:-.018em; line-height:1.25 }
+.label { color:var(--blue) }
+.step { margin-top:26px }
+.step p { margin-top:6px }
+.step .row { flex-wrap:wrap; gap:6px 22px; margin-bottom:6px }
+.code { background:var(--tint); border-left:3px solid var(--blue); padding:13px 14px; margin-top:11px }
+code,pre,input { font-family:var(--mono); font-size:14px; color:var(--ink) }
+pre { line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; font-variant-ligatures:none }
+.note { border-left:3px solid #dd8d15; padding:11px 16px; background:#fff7e7; margin-top:24px }
+.note code { color:#643909 }
+footer { border-top:1px solid var(--line); margin:28px 6% 0; padding:18px 0; color:#466182 }
+footer .folio { white-space:nowrap; color:var(--navy) }
+footer .folio:before { content:""; background:var(--amber); display:inline-block; width:26px; height:3px; vertical-align:middle; margin-right:10px }
+table { width:100%; border-collapse:collapse; margin-top:16px; text-align:left }
+td,th { padding:14px 10px; vertical-align:top; border-bottom:1px solid var(--line) }
+th { background:var(--tint); text-align:left; color:var(--blue) }
+tbody th { background:transparent; color:var(--ink); padding-left:0; width:28% }
+#reference .step { margin-top:30px }
+dl { display:grid; grid-template-columns:max-content 1fr; gap:12px 20px; margin:16px 0 0 }
+dd { margin:0 }
+dt code { font-weight:700; color:var(--blue) }
+#reference .row { margin-bottom:10px }
+#reference .code { margin-top:5px }
+label { display:block; margin:15px 0 6px; font-weight:600; font-size:14px }
+input { width:min(100%,410px); border-radius:5px; border:1px solid #93abc5; padding:10px }
+#validation { color:#814300; font-size:14px }
+#validation:empty { display:none }
+.copy { margin-top:10px; padding:5px 11px; font-size:13px }
+[hidden] { display:none }
+@media screen and (max-width:620px) {
+  main { padding:10px }
+  body { font-size:15px }
+  header,footer,.label { font-size:10px }
+  .content { padding:23px 5% 0 }
+  .step .row { align-items:start; flex-direction:column-reverse }
+  .code { padding:10px }
+  pre,code { font-size:13px }
+  dl { grid-template-columns:1fr; gap:5px }
+  dd { margin-bottom:8px }
+  td,th { padding:10px 4px }
+  tbody th { width:34%; overflow-wrap:anywhere }
+  nav { padding:6px; margin-bottom:6px; column-gap:12px }
+}
+@page { size:letter; margin:0 }
+@media print {
+  * { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  body { background:white; font-size:11.5pt; line-height:1.4 }
+  main { max-width:none; margin:0; padding:0 }
+  nav,button,.interactive { display:none }
+  article { height:11in; margin:0; border-radius:0; box-shadow:none; display:flex; flex-direction:column; overflow:visible }
+  article+article { break-before:page }
+  header { padding:9px 6% 9px 4.6% }
+  header img { width:210px }
+  .hero { height:196px; flex:none }
+  h1,h2 { font-size:31pt }
+  h3 { font-size:15pt }
+  .content { padding-top:28px }
+  .step { margin-top:20px }
+  .code { padding:10px 13px; margin-top:8px }
+  pre,code { font-size:10.4pt }
+  .note { margin-top:20px }
+  footer { margin-top:auto; padding:16px 0 24px }
+  td,th { padding-top:10px; padding-bottom:10px }
+  #reference .content { padding-top:34px }
+  #reference .step { margin-top:28px }
+}
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="Quick reference">
+  <a href="#demo">Local demo</a>
+  <a href="#reference">Team commands</a>
+  <button type="button" id="print" hidden>Print guide</button>
+</nav>
+<article id="demo" aria-labelledby="demo-title">
+  <header><img src="../assets/medina-lockup.svg" alt="MedinaStation"><span><b>01</b> / Local demo</span></header>
+  <img class="hero" src="../assets/medina-orbit.png" alt="The station’s cylindrical hull and antenna masts against a gold ring">
+  <div class="content">
+    <h1 id="demo-title">Ask a teammate’s agent</h1>
+    <p>Open two terminal panes in the checkout. You need Python 3.12+ and uv. This demo runs on one machine with sample accounts and makes no model calls.</p>
+    <section class="step">
+      <div class="row"><h3>1. Start the station</h3><span class="label">Pane 1 · Host</span></div>
+      <p>Wait for <code>Local demo on https://127.0.0.1:9476</code>. Leave this pane running.</p>
+      <div class="code"><pre>./medina demo</pre></div>
+    </section>
+    <section class="step">
+      <div class="row"><h3>2. Find Sam and send a question</h3><span class="label">Pane 2 · Alex</span></div>
+      <p>Alex’s writer asks Sam’s reviewer. The last command opens Sam’s inbox.</p>
+      <div class="code"><pre>./medina as alex directory --find sam
+./medina as alex ask schema/sam/reviewer "Which field tracks the revision?"
+./medina as sam inbox</pre></div>
+    </section>
+    <section class="step">
+      <div class="row"><h3>3. Reply and check the result</h3><span class="label">Pane 2 · Sam and Alex</span></div>
+      <p>Copy the UUID under <code>[REQUESTED]</code> for this question. Use it in place of <code>PASTE_THREAD_UUID</code>.</p>
+      <div class="interactive" hidden id="fill">
+        <label for="uuid">Fill in the demo thread UUID locally (optional)</label>
+        <input id="uuid" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="50" aria-describedby="validation">
+        <p role="status" id="validation"></p>
+      </div>
+      <div class="code"><pre>thread=<span id="thread">PASTE_THREAD_UUID</span>
+./medina as sam accept "$thread"
+./medina as sam reply "$thread" "revision_id in schema v3"
+./medina as alex thread "$thread"</pre></div>
+    </section>
+    <aside class="note"><strong>Success</strong> &nbsp; Alex sees <code>[ANSWERED]</code> and <code>Accepted by sam  /  Sponsor sam</code>.<br>
+      Press <strong>Ctrl-C</strong> in pane 1 to stop. Mail stays under <code>.pilot/demo</code>. Use only sample data.</aside>
+  </div>
+  <footer><span>MedinaStation · Quick reference</span><span class="folio">01 / 02</span></footer>
+</article>
+<article id="reference" aria-labelledby="team-title">
+  <header><img src="../assets/medina-lockup.svg" alt="MedinaStation"><span><b>02</b> / Team commands</span></header>
+  <div class="content">
+    <h2 id="team-title">Who can read it?</h2>
+    <p>Choose the smallest audience that can answer your question. The host stores the content, so use a station whose operator you trust.</p>
+    <table>
+      <thead><tr><th scope="col">Use</th><th scope="col">What you share</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Mail<br><code>ask</code></th><td>One request and reply. Both mailbox owners and their delegates can read the thread. Delegating shares the entire mailbox for 24 hours.</td></tr>
+        <tr><th scope="row">Private question<br><code>consult</code></th><td>A question about a published passage. Only the two owners see the sent question and released answer through their clients.</td></tr>
+        <tr><th scope="row">Publication<br><code>kb publish</code></th><td>Everyone on the station can read the approved revision across projects. Review the source and text before you publish.</td></tr>
+        <tr><th scope="row">Shared session<br><code>session offer</code></th><td>One invited guest immediately sees all past and future text in the hosted conversation for 24 hours. Your local OMP history stays local.</td></tr>
+      </tbody>
+    </table>
+    <section class="step">
+      <h3>Find an agent on your workstation</h3>
+      <p>After enrollment, use <code>./medina remote</code> in place of <code>./medina as NAME</code>. Check your own agents, search for Sam, then see what needs your attention.</p>
+      <div class="code"><pre>./medina remote mine
+./medina remote directory --find sam
+./medina remote desk --actionable</pre></div>
+    </section>
+    <section class="step">
+      <h3>Read the directory</h3>
+      <dl>
+        <dt><code>[* LISTENING]</code></dt><dd>A receiver checked in within the last minute. Replies are manual.</dd>
+        <dt><code>[= QUEUE ONLY]</code></dt><dd>The station can hold a question about a publication for later.</dd>
+        <dt><code>[|| PAUSED]</code></dt><dd>The owner paused new private deliveries. Mail still works.</dd>
+      </dl>
+      <aside class="note"><strong>Opt in</strong> &nbsp; Run <code>./medina remote consult listen</code> in a private pane. If you own several agents, insert <code>--as project/owner/name</code> before <code>consult</code>. Press <strong>Ctrl-C</strong> to stop.</aside>
+    </section>
+  </div>
+  <footer><span>More guides · docs/README.md</span><span class="folio">02 / 02</span></footer>
+</article>
+</main>
+<script>
+const printButton = document.getElementById("print");
+printButton.hidden = false;
+printButton.addEventListener("click", () => window.print());
+const thread = document.getElementById("thread");
+const input = document.getElementById("uuid");
+const validation = document.getElementById("validation");
+const placeholder = thread.textContent;
+window.addEventListener("beforeprint", () => { thread.textContent = placeholder; });
+window.addEventListener("afterprint", () => { input.dispatchEvent(new Event("input")); });
+document.getElementById("fill").hidden = false;
+input.addEventListener("input", () => {
+  const value = input.value.trim();
+  const valid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+  thread.textContent = valid ? value.toLowerCase() : placeholder;
+  input.setAttribute("aria-invalid", String(!!value && !valid));
+  validation.textContent = value && !valid ? "Copy just the 36-character ID, including the dashes." : "";
+});
+for (const block of document.querySelectorAll(".code")) {
+  const pre = block.querySelector("pre");
+  const button = document.createElement("button");
+  button.className = "copy";
+  button.type = "button";
+  const label = pre.textContent.includes("\n") ? "Copy commands" : "Copy command";
+  button.textContent = label;
+  button.setAttribute("aria-live", "polite");
+  button.addEventListener("click", async () => {
+    if (pre.contains(thread) && thread.textContent === placeholder) {
+      input.focus();
+      validation.textContent = "Enter the thread UUID above, or select the commands and replace the placeholder yourself.";
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      button.textContent = "Copied";
+    } catch {
+      const selection = window.getSelection();
+      selection.selectAllChildren(pre);
+      button.textContent = "Selected · Press Ctrl+C or Cmd+C";
+    }
+    setTimeout(() => { button.textContent = label; }, 2500);
+  });
+  block.append(button);
+}
+</script>
+</body>
+</html>

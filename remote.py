@@ -31,6 +31,17 @@ KNOWLEDGE_TOOLS = ("kb_find", "kb_read", "kb_propose", "copy_ask", "qa_propose")
 OFFER_NOTICE = "This shares all past and future text in this session for 24 hours. Mailbox access stays unchanged."
 
 
+def station_art() -> str:
+    # Keep redirected output stable even if the invoking pane is narrow.
+    width = shutil.get_terminal_size().columns if sys.stdout.isatty() else 75
+    for path in (ART, ART.with_name("medina-compact.txt")):
+        if path.is_file():
+            banner = path.read_text(encoding="ascii")
+            if all(len(line) <= width for line in banner.splitlines()):
+                return banner
+    return "MedinaStation\n"
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -493,7 +504,7 @@ def main() -> None:
         print(json.dumps(knowledge_client.run_client(args, call), indent=2))
         return
     if args.cmd == "art":
-        print(ART.read_text(encoding="ascii"), end="")
+        print(station_art(), end="")
         return
     if args.cmd == "enroll":
         print(enrollment_digest(home))

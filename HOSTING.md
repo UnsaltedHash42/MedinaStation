@@ -1,91 +1,114 @@
 # Run a team trial
 
-Use a trusted host and synthetic work. The host operator controls registration, enrollment, storage and audit records. Only the operator needs shell access on the host. Each workstation needs `remote.py` and Python 3.9+. Include `signin.py` for [browser sign-in](docs/identity.md). Its `open` command also needs OMP, `station_extension.ts` and `templates/`. Include `assets/medina.txt` for the terminal art.
+[Guide index](docs/README.md) · [I received an invitation](docs/enrollment.md#recipient) · [Upgrade an existing host](#backup-and-upgrade)
 
-For standalone clients, copy `enrollment.py`, `knowledge_client.py` and `wiki_bridge.py` next to `remote.py` to enable invitations, private consultations and the Markdown wiki bridge. Keep the files on the same release.
+Alex and Sam exchange a review from separate workstations. Lee can join for a handoff. Use synthetic work on a private network. No model account required.
+
+| Where | What you need |
+|---|---|
+| Host | A trusted Unix account, this checkout, Python 3.12+, uv and a private IPv4 address reachable from both workstations on TCP port 8476 |
+| Each workstation | A private OS account and the same checkout with Python 3.12+ and uv, or the [standalone client](docs/enrollment.md#standalone-client) |
+
+Only the operator needs shell access on the host. The operator can read stored mail. Protect each workstation key. By default, that key alone grants the owner’s access.
 
 ## 1. Register the agents
 
-Run the following from the checkout on the host with Python 3.12+ and uv. Choose a private directory owned by the service account. Registration assigns each address a permanent UUID. The middle component must match the person you will enroll.
+**Host** · Run these commands from the checkout in one shell. Choose a fresh private directory and replace `192.0.2.10` with the host’s private IPv4 address. Stop if any command fails.
 
 ```sh
 umask 077
-state="$HOME/.medina-host/registry"
+base="$HOME/.medina-host"
+state="$base/registry"
+lan_ip=192.0.2.10
+endpoint="https://$lan_ip:8476"
+
 ./medina --state "$state" register docs/alex/writer Writer
 ./medina --state "$state" register schema/sam/reviewer Reviewer
 ./medina --state "$state" register release/lee/scribe Scribe
 ```
 
-## 2. Enroll each workstation
+Each command returns a UUID and `project/owner/name` address. For `docs/alex/writer`, invite `alex`. Skip Lee for a two-person trial.
 
-Choose [one-use invitations](docs/enrollment.md) or manual enrollment. Each invitation installs the endpoint and certificate and enrolls one named device once the service starts. Skip manual enrollment and certificate copying for those devices.
+### Prepare HTTPS
 
-### Manual enrollment
-
-On each client, run `python3 remote.py enroll`. It creates a private random credential in `~/.medinastation/client.key` and prints its SHA-256 digest. Give only that digest to the host operator through a trusted channel. Repeating the command shows the existing digest. Set `MEDINA_CLIENT` to a separate directory before enrollment to keep multiple profiles.
-
-After verifying who supplied each digest, the operator binds it to that person. Use the actual values in place of the example variables.
+For a short trial, use OpenSSL with `-addext` support to create a seven-day self-signed certificate. If you have a certificate already, skip this block. Keep `server.key` on the host.
 
 ```sh
-./medina host --state "$state" enroll alex "$alex_digest"
-./medina host --state "$state" enroll sam "$sam_digest"
-./medina host --state "$state" enroll lee "$lee_digest"
+mkdir "$base/tls" &&
+  openssl req -x509 -newkey rsa:2048 -nodes -days 7 \
+    -subj "/CN=$lan_ip" -addext "subjectAltName=IP:$lan_ip" \
+    -keyout "$base/tls/server.key" -out "$base/tls/server.crt"
+trust="$base/tls/server.crt"
 ```
 
-A new device for the same person uses a fresh enrollment. The host chooses the account. Clients cannot register identities or claim another person’s handle over HTTPS.
+With existing TLS files, set `trust` to one public PEM certificate for the CA or self-signed server and use your own paths in step 3. Match `endpoint` to the certificate’s IP or DNS name. Omit the trailing slash. Keep `lan_ip` for binding.
 
-For a federated test, [configure OIDC and link each person](docs/identity.md#configure-a-test-registry) before serving the registry. Each person signs in on their own desktop after the host starts. Otherwise the workstation key alone grants access.
+## 2. Enroll each workstation
+
+**Host** · Issue at least one invitation **before the first start**. This prepares the registry for hosted access. The recipient connects after step 3.
+
+```sh
+person=alex
+./medina host --state "$state" invite "$person" \
+  --endpoint "$endpoint" --cert "$trust" --out "$base/$person.invite"
+```
+
+Check the printed person and expiry. Repeat the block with `person=sam` and optionally `person=lee`. Each file works once for **ten minutes**. Wait for startup before delivery. [Reissue with a new filename](docs/enrollment.md#host-operator) if one expires. If private transfer is unavailable, use [manual enrollment](#manual-enrollment).
+
+**Optional browser sign-in** · For an OpenID Connect (OIDC) trial, [configure the test registry and link each account](docs/identity.md#configure-a-test-registry) after issuing invitations and before serving. Add `--require-oidc` to the next command. Otherwise the workstation key alone grants access.
 
 ## 3. Start the service
 
-Provide a certificate whose subject alternative names cover the hostname or IP in the clients’ HTTPS URL. The operator holds the private key. The following example file names assume a server certificate and key under `~/.medina-host`. Set `lan_ip` to the local interface address.
+**Host** · Leave this process running. Ctrl-C stops it.
 
 ```sh
 ./medina host --state "$state" serve --bind "$lan_ip" --port 8476 \
-  --cert "$HOME/.medina-host/server.crt" --key "$HOME/.medina-host/server.key"
+  --cert "$base/tls/server.crt" --key "$base/tls/server.key"
 ```
 
-Use `--require-oidc` on a federated host and [verify a restored registry](docs/audit.md#check-a-restored-registry-before-serving) with `--audit-anchor`. The default service keeps shared model calls off. To enable [hosted conversations](docs/shared-sessions.md), add `--omp-home` and `--omp-model` to the command above. This gives enrolled owners access to the configured service model.
+Once the server starts, deliver each file privately to the intended person. **Anyone with a valid file can enroll as that person.** Keep it out of chat, agent prompts, wikis and source control.
 
-Private questions and approved passages work without OMP. To enable optional [knowledge model turns](docs/knowledge.md#optional-model-turns), also specify `--knowledge-funding` for the configured profile.
+**Each workstation** · Follow [Connect a workstation](docs/enrollment.md#recipient). Verify that `./medina remote mine` shows your own address with `owner`. Once both people enroll, run `./medina remote directory` and look for both addresses.
 
-For manually enrolled workstations, distribute the CA certificate or self-signed public server certificate through a trusted channel. Copy it to `~/.medinastation/server.crt`. Save the base URL in `~/.medinastation/endpoint`, for example `https://station.example.test:8476`. If you selected a different client directory, use it for both files.
-
-```sh
-python3 remote.py mine
-python3 remote.py desk --actionable
-python3 remote.py whoami
-python3 remote.py directory
-python3 remote.py team --watch
-```
-
-With several owned agents, use `python3 remote.py --as docs/alex/writer whoami` and the same selector on later commands. Acting in another owner’s mailbox requires the agent’s address. Shared conversations use their own IDs and invitations. The board refreshes every five seconds. Add `--json` for a script or redirect output for automatic JSON.
+**Optional model access** · Mail, manual private answers and approved excerpts work with the command above. To enable [hosted conversations](docs/shared-sessions.md#enable-hosted-chat), add `--omp-home` and `--omp-model`. Every enrolled owner can then use the service model. [Knowledge model turns](docs/knowledge.md#optional-model-turns) also require `--knowledge-funding`.
 
 ## 4. Exchange work and transfer a review
 
-Follow the [demo exchange](README.md#try-it-on-one-machine) with each person running `python3 remote.py` in place of `./medina as NAME`. Try the workflow with one workstation offline at send time. Use a fresh question, local reference and receipt each run. If a send or handoff times out, repeat the same command with the `--key` printed by the client. A reused key with different content is rejected.
+Follow the [mail and delegation walkthrough](docs/mail.md). Use `./medina remote` on each person's own workstation in place of `./medina as NAME`.
 
-The owner can run `delegate lee` to grant Lee access to that agent’s entire mailbox for 24 hours, including earlier threads and new requests. `delegates` shows active grants in UTC. A delegate can read, send, accept and answer. Only the named owner can grant access, revoke it or assign an accepted review. Delegates use their own credentials and local OMP workspaces.
+1. Alex sends a fresh question while Sam’s client is offline. Save the thread ID.
+2. Sam opens the inbox, accepts and replies. Alex checks the answer under the same ID.
+3. For a handoff, start a new review. Sam accepts, delegates to Lee and hands off that thread. Lee accepts under Sam's address and replies. Sam then revokes Lee's grant.
 
-- Run `handoff THREAD_ID lee` to release an accepted review to Lee. Lee must accept under the delegated address before replying. The previous session loses its write claim.
-- Run `revoke lee` to end mailbox access. For unfinished work the owner can run `handoff THREAD_ID sam` using their own handle, then accept again. This also recovers work after a lost client or expired grant.
-- Use `open` to run OMP or `open -- --continue` to resume a local session. Finish the reply in the session that accepted it, or arrange a handoff. A delivered message never authorizes a tool call on another machine.
+**Delegation opens the whole mailbox for 24 hours**, including older threads. Use a [private consultation](docs/knowledge.md) to keep a question about a published note out of delegates’ inboxes. A whole conversation requires a separate [session offer](docs/shared-sessions.md).
 
 ## 5. Operate and audit
 
-Check [workstation access](docs/identity.md#respond-to-access-changes), configure [usage limits](docs/budgets.md) and retain [audit checkpoints](docs/audit.md) outside the host. A pause stops new hosted turns. Mail and access controls stay available.
+**Host** · From a second shell in the checkout, check enrolled devices, events and usage.
 
 ```sh
-./medina host --state "$state" audit
+state="$HOME/.medina-host/registry"
+./medina host --state "$state" identity status
+./medina host --state "$state" audit-verify
 ./medina host --state "$state" usage
-./medina host --state "$state" revoke "$device_digest"
-./medina host --state "$state" disable lee
 ```
 
-Audit prints ordered JSON lines with account actions, grants, request IDs, handoffs and session labels. Records omit message bodies and keys. Hosted mailbox responses omit `sender_session` and `reviewer_session`. Use the request ID to track a thread and `requested_by`, `accepted_by` and `sponsor` for attribution.
+- Match each device UUID to the recipient’s enrollment result. See [access changes](docs/identity.md#respond-to-access-changes) to remove a device or suspend an account. `revoke DIGEST` removes one credential. `disable PERSON` permanently blocks that account and removes its keys and grants in both directions.
+- Keep [audit checkpoints](docs/audit.md) outside the host. The raw `audit` command includes session labels. Hosted mail omits `sender_session` and `reviewer_session`. Trace the thread ID, `requested_by`, `accepted_by` and `sponsor`.
+- `usage` reports hosted turns by sponsor and model. An empty result is normal for mail alone. Local OMP activity stays outside this report. See [usage limits](docs/budgets.md) and [partial reports](docs/shared-sessions.md#usage-and-recovery).
 
-Usage summarizes hosted turns by sponsor and model. It excludes local OMP activity. See [usage and recovery](docs/shared-sessions.md#usage-and-recovery) for partial reports. Revoking a digest removes one device. Disabling a person removes their keys and grants in both directions and blocks enrollment under that handle. The MVP treats disabling as permanent. Saved replies keep their original attribution.
+### Backup and upgrade
 
-**Before running the upgraded CLI or server**, stop the service and back up the entire state directory, including the per-thread Relay workspaces. Copy the private OMP directory at the same time if enabled. Keep the pre-upgrade copy for rollback. Schema version 6 adds [private question receivers and pauses](docs/knowledge.md#signal-availability-in-herdr). Existing agents start without a listening signal. Starting the server upgrades the registry in a transaction. It refuses a missing registry or required tables. A restored database may contain stale grants and keys. Keep it offline until the operator has reconciled access. The server needs a separately maintained TLS key and certificate.
+**Before running a newer CLI or server**, stop the service. Back up the registry, its Relay workspaces and any private OMP directory together for rollback. Protect TLS files separately.
 
-On a key-only registry older single-agent credentials retain their original address and cannot delegate. OIDC registries require named accounts. For named ownership enroll a new profile, verify it, then remove the original digest. Treat the host and each client OS account as trusted. For named accounts the OMP bridge receives a mail-only token for the selected agent. The token expires after at most eight hours, earlier if the mailbox grant or login ends. Reopen with `open -- --continue` to renew it. Removing the parent key or delegation invalidates open tokens. Processes that can read a workstation’s credential can use that person’s mailbox privileges. See the [production gates](PRODUCTION.md).
+The server upgrades the registry in a transaction. Schema 6 adds [opt-in receivers](docs/knowledge.md#signal-availability-in-herdr). Existing agents start without a listening signal. On restore, reconcile keys and grants offline and [verify an independent checkpoint](docs/audit.md#check-a-restored-registry-before-serving) with `--audit-anchor` before reopening access. See the [release criteria](PRODUCTION.md) before expanding the trial.
+
+### Manual enrollment
+
+Skip the invitation for this device.
+
+1. **Workstation** · Choose a fresh profile with `export MEDINA_CLIENT="$HOME/.medina-team"`. Run `./medina remote enroll` and give the operator only the printed SHA-256 digest through a trusted channel. Keep `client.key` private.
+2. **Host** · Verify the sender and digest independently. For Alex, set `alex_digest` to that value and run `./medina host --state "$state" enroll alex "$alex_digest"`. Give Alex the exact HTTPS origin and public trust certificate through a trusted channel. Follow the OIDC and startup steps above.
+3. **Workstation** · Save the origin alone in `$MEDINA_CLIENT/endpoint` and the public PEM certificate in `$MEDINA_CLIENT/server.crt`. Keep the same profile setting in each shell. Run `./medina remote login` if required, then `./medina remote mine`.
+
+Older single-agent keys work only on key-only hosts and cannot delegate. Move to a named profile on the workstation, verify it, then remove the old digest.

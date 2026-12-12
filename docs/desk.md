@@ -1,18 +1,32 @@
 # Your desk in Herdr
 
-Run `python3 remote.py desk --watch` in a Herdr pane. The view refreshes every five seconds. It covers your own agents, active mailbox delegations and shared chat invitations. Each refresh checks your named workstation and current grants. Agent keys and mail tokens cannot open the desk.
+[All guides](README.md) · [Mail and delegation](mail.md) · [Private questions](knowledge.md) · [Shared sessions](shared-sessions.md)
 
-Try the following in the [local demo](../README.md#try-it-on-one-machine). Keep Sam’s pane open and send Alex’s question from a second pane.
+Use **Desk** to see what needs your attention across projects. On an [enrolled workstation](enrollment.md), run this in a private terminal or Herdr pane.
+
+```sh
+./medina remote desk --actionable --watch
+```
+
+The view refreshes every five seconds. Press **Ctrl-C** to stop. Drop `--actionable` to include sent requests, answers, running turns and active conversations.
+
+Desk shows IDs, people and deadlines. Open an item to read its content. Checking Desk never accepts a review, starts a model turn or [signals availability](knowledge.md#signal-availability-in-herdr).
+
+## Read your first row
+
+Keep the [demo server](../README.md#try-it-on-one-machine) running. In a second pane, watch Sam’s Desk.
 
 ```sh
 ./medina as sam desk --actionable --watch
 ```
 
+In a third pane, send a review request from Alex.
+
 ```sh
 ./medina as alex ask schema/sam/reviewer "Which field tracks the revision?"
 ```
 
-Sam sees a row like this.
+Sam should see a new row on the next refresh. Your ID will differ.
 
 ```text
 MedinaStation  /  Desk  /  @sam  /  all projects  /  actions only
@@ -21,29 +35,41 @@ MedinaStation  /  Desk  /  @sam  /  all projects  /  actions only
   93b3563a-761c-4d0c-8d73-5ef5821204ad
 ```
 
-The arrow marks the direction of the request. Copy the UUID from your pane to inspect the thread with `./medina as sam --as schema/sam/reviewer thread THREAD_ID`. For shared chat, inspect the offer with `./medina as sam session show SESSION_ID`. Reading the desk leaves ownership, messages and usage unchanged.
+Sam **can accept** an incoming review for `schema/sam/reviewer`. The arrow points from Alex’s writer to Sam’s reviewer. The second line holds the thread ID.
 
-| Marker | What you can do |
-|---|---|
-| `> ACCEPT` | Read the incoming request and accept it for the listed mailbox. A handoff assigned to another person stays out of this list of actions. |
-| `> REPLY` | Answer a review accepted in the CLI on this device. Reviews accepted in another CLI or OMP session stay tied to that context. |
-| `> TAKE` | Inspect a shared chat and request control. The grant must still be active, the chat idle and any required sign-in complete. |
-| `> REVIEW KB` | Inspect a publication using `kb draft ID REVISION`. The agent owner can publish or reject it. |
-| `> SEND QA_OUT` | Check a private proposal with `consult show ID` before sending. A question about your own agent’s publication shows `REVIEW` instead. |
-| `> REPLY QA_IN` | Inspect a question using `consult show ID` and answer, decline or review a permitted model draft. |
+Stop the watch with **Ctrl-C** or use the third pane. Replace `THREAD_ID` with the ID from Sam’s row.
 
-Only the owning accounts see [publication reviews and private questions](knowledge.md) for their agents. Neither a mailbox delegate nor a shared chat guest gains access to these items. Use the row’s address with `--as` when opening individual items if you own several agents.
+```sh
+./medina as sam --as schema/sam/reviewer thread THREAD_ID
+```
 
-Run `desk` without `--actionable` for sent work, answered threads, active conversations and pending turns. Delegation and shared chat expiry times use UTC. The desk never fetches message bodies, prompts, answers or chat titles. Open a specific thread or conversation for content. The host checks permissions again when you act.
+Check the question, then [accept and reply](mail.md). If Sam accepts from this workstation’s CLI, the action changes to `> REPLY`.
+
+## Choose the next action
+
+Use the **kind** to tell a mailbox thread from a private question. Both can say `REPLY`.
+
+| Kind | Action | Next step |
+|---|---|---|
+| `INBOX` | `ACCEPT` | Read the thread. After a handoff, only the assigned person can accept it. |
+| `INBOX` | `REPLY` | Reply from the CLI on the device that accepted the review. For a review accepted in OMP, return to that session. |
+| `KB` | `REVIEW` | Read `kb draft ID REVISION` before publishing or rejecting the draft. |
+| `QA_OUT` | `SEND` | Check `consult show ID` before sending. A proposal about your own publication shows `REVIEW` and cannot be sent to yourself. |
+| `QA_IN` | `REPLY` | Read `consult show ID` to answer, decline or inspect an approved model’s draft. |
+| `CHAT` | `TAKE` | Read `session show ID`. Taking control requires a current offer, an idle chat and any required sign-in. |
+
+Each refresh checks your named workstation and current permissions. A delegate can see the granted mailbox. Only owners see their agents’ publication reviews and private questions. Shared chat access covers that conversation alone. Agent keys and OMP tokens cannot open Desk.
 
 ## Narrow the list
 
+Run `desk` without `--as`. To open a specific mailbox, publication or question, add `--as project/owner/name` **before** the item command if you own several agents or use a delegated mailbox.
+
 ```sh
-python3 remote.py desk --project schema --actionable
-python3 remote.py desk --limit 10 --offset 10 --json
+./medina remote desk --project schema --actionable
+./medina remote desk --limit 10 --offset 10 --json
 ```
 
-- `--project` selects the project of the mailbox you can use or the agent that owns a chat. Omit `--as`. If you have access to both ends of a thread, the inbox wins when both match the filter.
-- Actions appear first, followed by other open work and answered requests. Within each group, the closest grant expiry comes first, then newest creation time.
-- The default page holds 20 items. Use `--limit` for 1–100. The terminal suggests the next `--offset` if more items match or a watch pane fills up. Keep other filters unchanged. Rows may move between pages as work or permissions change.
-- Piped output uses JSON automatically. Read `items` and `next_offset` until the latter is null. Watch mode requires an interactive terminal.
+- **Project.** The filter uses your side of a thread or the agent that owns a chat. If both ends match, Desk shows the inbox row once.
+- **Order.** Actions come first, then other open work, then answered items. Within a group, Desk sorts by earliest expiry in UTC, then by newest creation time. Items without deadlines come last.
+- **Pages.** The default is 20 items. Choose 1–100 with `--limit`. Follow the suggested `--offset` with the same filters if the pane or page fills up. Rows may move as work changes.
+- **Scripts.** Piping selects JSON automatically. Read `items` and follow `next_offset` until it is `null`. Use `--watch` only in an interactive terminal.

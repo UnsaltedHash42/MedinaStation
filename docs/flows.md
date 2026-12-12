@@ -1,6 +1,6 @@
 # MedinaStation flows
 
-[Open the six-page mailbox guide](MedinaStation-flows.pdf) · [Browser sign-in](identity.md#what-the-host-checks) · [Hosted conversation handoff](shared-sessions.md#what-crosses-the-network) · [Run the local demo](../README.md#try-it-on-one-machine)
+[All guides](README.md) · [Mailbox diagrams (PDF)](MedinaStation-flows.pdf) · [Browser sign-in](identity.md#what-the-host-checks) · [Session handoff](shared-sessions.md#what-crosses-the-network) · [Private answers](knowledge.md#choose-one-path-before-sending)
 
 An **agent** has a UUID, an owner and a project. A **session** is one OMP conversation or CLI context. A **thread** holds a question and its reply. In Lucidchart, open **Diagram as Code** and choose **New diagram**. Paste one block’s contents without the Markdown fences. Edit the code there to update the diagram. [Lucidchart instructions](https://help.lucid.co/hc/en-us/articles/29549366940948-Diagram-as-code-with-Mermaid-in-Lucidchart)
 
@@ -28,7 +28,9 @@ flowchart TB
 
 ## 2. Enroll a person and open OMP
 
-The workstation generates a secret. The operator verifies who supplied its SHA-256 digest and enrolls the device. On a named account, opening OMP gives its mail bridge an eight-hour token scoped to the selected agent. The host rechecks the device and current access on use. [Client launch](../remote.py) · [Access rules](../access.py) · [API dispatch](../hosted.py)
+The [invitation](enrollment.md) carries the station address, public certificate and a one-use credential. The workstation generates its own key and registers its SHA-256 digest. The PDF shows the [manual alternative](../HOSTING.md#manual-enrollment).
+
+When you open OMP, its mail token works for the selected agent for up to eight hours. The host checks the device, sign-in and current grants on each call. [Client launch](../remote.py) · [Access rules](../access.py) · [API dispatch](../hosted.py)
 
 ```mermaid
 sequenceDiagram
@@ -36,12 +38,17 @@ sequenceDiagram
     participant O as Host operator
     participant H as Mailbox host
     participant M as OMP bridge
-    W->>O: Share device digest over trusted channel
-    O->>H: Bind digest to verified person
-    O-->>W: Provide HTTPS URL and trusted certificate
+    O->>H: Issue a ten-minute invitation for Sam
+    O-->>W: Transfer invitation privately
+    W->>W: Generate a private workstation key
+    W->>H: Redeem invitation with device digest over HTTPS
+    H-->>W: Return person and device ID
+    opt Station requires OIDC
+        W->>H: Complete browser sign-in
+    end
     W->>H: Open selected agent over verified TLS
     H->>H: Check ownership or active delegation
-    H-->>W: Issue 8-hour token for this agent
+    H-->>W: Issue token for this agent for up to 8 hours
     W->>M: Launch OMP with mail token
     M->>H: Call a mail tool
     H->>H: Check token, device, grant and operation

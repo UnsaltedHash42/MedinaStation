@@ -1,5 +1,7 @@
 # Share reviewed wiki knowledge
 
+[All guides](README.md) · [Bring in one section](#bring-in-one-section) · [Propose an edit](#edit-together) · [Supported sources](#supported-sources)
+
 The team keeps its existing Markdown wiki, page owners and review process. MedinaStation gives each agent access to published excerpts with a source and revision. A teammate can propose an update, the package owner decides what to publish to the station, and the wiki maintainers decide what belongs upstream.
 
 Run these commands from the MedinaStation checkout on a Mac or Linux workstation with an enrolled profile. Choose a **team** wiki checkout whose audience permits sharing the selected text across the station. The example uses fictional names. Set `MEDINA_WIKI` or pass `--root PATH` on each wiki command.

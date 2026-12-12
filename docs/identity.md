@@ -1,5 +1,7 @@
 # Workstation sign-in and session takeover
 
+[All guides](README.md) · [Set up OIDC](#configure-a-test-registry) · [Revoke access](#respond-to-access-changes) · [Join a station](enrollment.md#recipient)
+
 A new registry uses named workstation keys by default. An operator can require OpenID Connect (OIDC) for the entire registry. This keeps each person's login separate from the model provider account that pays for shared chat.
 
 Run `make proof-enterprise` for an isolated rehearsal. It uses real HTTPS, a local test issuer, a scripted browser and OMP with a scripted model. No company tenant, provider account or browser profile is needed.

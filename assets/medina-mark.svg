@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">MedinaStation, a station crossing a ring of light</title>
+  <rect width="128" height="128" rx="26" fill="#0C1B36"/>
+  <circle cx="64" cy="64" r="45" fill="none" stroke="#FFB643" stroke-width="8"/>
+  <path fill="#FFE6AD" d="m44 32 2.5 8.5L55 43l-8.5 2.5L44 54l-2.5-8.5L33 43l8.5-2.5Z"/>
+  <g transform="rotate(-32 64 64)">
+    <path fill="#0C1B36" d="M2 56h20l10-11h64l10 11h21v16h-21L96 83H32L22 72H2Z"/>
+    <path fill="#FAF5E7" d="M2 61h26v6H2zm96 0h28v6H98z"/>
+    <path fill="#FAF5E7" d="M12 54h5v20h-5zm99-5h5v30h-5zM36 49h56l9 10v10l-9 10H36L26 69V59Z"/>
+    <path fill="#79BCF6" d="M26 66h75v3l-9 10H36L26 69Z"/>
+    <path fill="#0C1B36" d="M38 48h7v32h-7zm45 0h7v32h-7zm-29 9h20v5H54z"/>
+  </g>
+</svg>

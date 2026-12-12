@@ -1,5 +1,7 @@
 # MedinaStation release decision
 
+[All guides](docs/README.md) · [Run the tests](docs/testing.md) · [Try with two people](docs/knowledge.md#verify-with-two-people) · [Rollout checks](#decisions-before-company-use)
+
 **Trusted-team MVP.** The hosted service supports named enrollment, expiring mailbox grants, review handoff and an action log. Workstation OMP clients handle mail. The optional hosted chat shares one OMP conversation and reports available usage by sponsor. An optional OIDC policy requires a fresh browser sign-in at takeover. A company tenant, live terminal control and provider reconciliation remain unverified.
 
 ## Evidence from the MVP

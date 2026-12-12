@@ -1,5 +1,7 @@
 # Verify the event log
 
+[All guides](README.md) · [Host setup](../HOSTING.md) · [Restore checks](#check-a-restored-registry-before-serving) · [Export events](#export-a-page)
+
 Run these commands on the host with `state` set to the registry directory. Each action and its event digest commit in the same SQLite transaction. The version 4 migration computes an initial chain from the existing events. Review that history before trusting your first checkpoint. The migration cannot establish what happened before the upgrade.
 
 ## Keep a checkpoint

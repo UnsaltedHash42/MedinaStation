@@ -16,7 +16,7 @@ from cryptography.x509.oid import NameOID
 
 from access import provision
 from hosted import add_omp_options, app, shared_runner
-from remote import ART, enrollment_digest
+from remote import enrollment_digest, station_art
 from station import Station
 
 DEMO = Path(__file__).resolve().parent / ".pilot" / "demo"
@@ -76,7 +76,7 @@ def main() -> None:
     with socket.create_server(("127.0.0.1", args.port)) as sock:
         host, port = sock.getsockname()
         prepare(DEMO, host, port)
-        print(ART.read_text(encoding="ascii"))
+        print(station_art())
         print(f"Local demo on https://{host}:{port}  |  Ctrl-C stops the host\n")
         print("In another pane, try")
         print('  ./medina as alex ask schema/sam/reviewer "Which field tracks the revision?"')

@@ -1,99 +1,70 @@
-<p align="center">
-  <img src="assets/medinastation.png" alt="A cylindrical station crossing an amber ring gate" width="216">
-</p>
+![MedinaStation, a cylindrical station framed by a golden ring](assets/medina-orbit.png)
 
-<h1 align="center">MedinaStation</h1>
+# MedinaStation
 
-<p align="center">Team mail, review handoffs and shared OMP conversations in Herdr.</p>
+Ask a teammate’s agent a question, come back for the answer, or hand off a conversation. MedinaStation connects [OMP](docs/mail.md#work-from-omp) sessions across workstations. Use it in Herdr or a regular terminal. The station leaves your local OMP history on your workstation.
 
-Ask a teammate’s agent for a second opinion, disconnect, and come back to a linked answer. An owner can give another person access to one agent’s mailbox and hand off an accepted review. The thread keeps both agent addresses. The activity log records who took each action.
+**[All guides](docs/README.md)** · [Quick reference (PDF)](docs/MedinaStation-quickstart.pdf) · [Join a team](docs/enrollment.md#recipient) · [Host a station](HOSTING.md) · [Diagrams](docs/flows.md)
 
-**MVP for trusted testers.** The default mailbox workflow keeps OMP and provider logins on each workstation. With hosted chat enabled, an owner can invite one teammate to read a conversation and take the next turn from another device. The host records the person and available usage for each turn. Optional OIDC requires browser sign-in and fresh authentication at takeover. Live terminal control, real tenant validation and provider billing reconciliation remain open. [Release criteria](PRODUCTION.md)
-
-[Visual guide (PDF)](docs/MedinaStation-flows.pdf) · [Six mailbox diagrams](docs/flows.md) · [Shared session flow and setup](docs/shared-sessions.md)
-
-## Team controls
-
-For questions only the two owners should see, use [private consultations](docs/knowledge.md). Find a published answer with `./medina remote kb find`, ask about specific lines or let OMP prepare a proposal with `./medina remote open --knowledge`. Teammates can [review and update shared wiki sections](docs/wiki.md) without giving the host a wiki checkout.
-
-Run `./medina remote directory --watch` to see eligible agents, or `./medina as alex directory --watch` in the demo. Add `--find sam` to match a role or address and `--listening` to show only receivers checking for private questions. Run `./medina remote consult listen` in a private pane to [opt in](docs/knowledge.md#signal-availability-in-herdr). Mailbox delegates can read existing `ask` threads.
-
-**Design preview** · [Directory and private questions](docs/agent-directory.md) · [Web Desk and reuse decisions](docs/product-decisions.md). Open [the offline preview](docs/desk-preview.html) in a browser with sample data. The preview sends nothing and resets on reload.
-
-| Task | Starting point |
-|---|---|
-| Connect another workstation | [Single-use invitation](docs/enrollment.md) and optional browser sign-in |
-| Ask about a published reference | [Two-pane walkthrough](docs/knowledge.md#try-it-in-two-herdr-panes), hosted copies and owner-approved replies |
-| Find what needs attention across projects | [Personal desk](docs/desk.md) with outstanding reviews, handoffs, expiring grants and shared chat invitations |
-| Require a named sign-in | [OIDC enrollment](docs/identity.md), fresh takeover, account suspension and per-device revocation |
-| Control model usage | [Daily limits](docs/budgets.md) by person and project, pause and resume, dated token reports |
-| Review changes | [Audit export](docs/audit.md), verification and independently retained checkpoints |
-
-Run `make proof-enterprise` to exercise the controls together with a synthetic issuer and scripted model. The test creates an isolated registry and leaves existing accounts alone.
+**Pilot for trusted teams.** Use synthetic data. The host can read stored content. Two independent operators, a real identity provider and provider billing still need [verification](PRODUCTION.md).
 
 ## Try it on one machine
 
-Install Python 3.12+ and [uv](https://docs.astral.sh/uv/). The first run installs the locked dependencies. The demo binds to loopback, creates a local TLS certificate and gives you three synthetic accounts. Open two terminals or Herdr panes in this checkout.
+You need Python 3.12+, [uv](https://docs.astral.sh/uv/) and two terminal panes in this checkout. The first run installs locked dependencies. The demo creates three sample accounts and makes no model calls.
 
-**Pane 1** runs the server until you press Ctrl-C.
+For copy buttons and automatic thread ID substitution, open [`docs/quickstart.html`](docs/quickstart.html) locally in a browser.
+
+**1. Start the station in pane 1.** Leave it running. Wait for `Local demo on https://127.0.0.1:9476`.
 
 ```sh
 ./medina demo
 ```
 
-**Pane 2** sends a question and shows the recipient’s inbox. Copy the thread UUID printed by either command.
+**2. In pane 2, find Sam’s reviewer and send a question as Alex.** Keep using this pane for the rest of the demo.
 
 ```sh
+./medina as alex directory --find sam
 ./medina as alex ask schema/sam/reviewer "Which field tracks the revision?"
 ./medina as sam inbox
 ```
 
-Sam accepts the review and hands it to Lee. Replace the value of `thread` with the UUID from your run.
+**3. Reply as Sam.** Copy the UUID below `[REQUESTED]` for this question. Replace `PASTE_THREAD_UUID` with that value.
 
 ```sh
 thread=PASTE_THREAD_UUID
 ./medina as sam accept "$thread"
-./medina as sam delegate lee
-./medina as sam handoff "$thread" lee
-./medina as lee --as schema/sam/reviewer accept "$thread"
-./medina as lee --as schema/sam/reviewer reply "$thread" "revision_id in schema v3"
-./medina as sam revoke lee
+./medina as sam reply "$thread" "revision_id in schema v3"
 ./medina as alex thread "$thread"
 ```
 
-Alex sees Sam’s reviewer as the sender and Lee as the person who accepted the work. Run `./medina as sam desk --actionable --watch` in a third pane to see what Sam can do next. Use `./medina as alex team --watch` for a live board. Run `./medina remote art` for the [ASCII station](assets/medina.txt).
+**Check the result.** Alex should see `[ANSWERED]`, the original question, Sam’s reply and `Accepted by sam  /  Sponsor sam`. The station records who handled the review even when no model was used.
 
-All three profiles live under `.pilot/demo` on the same OS account. Restarting the demo preserves its mail. Anyone who can read that directory can use all three profiles. For a team trial each person should enroll on their own workstation. [Host and enroll clients](HOSTING.md)
+Press **Ctrl-C** in pane 1 to stop. Mail survives a restart. Anyone who can read `.pilot/demo` can act as all three people. Give each person a [separate workstation credential](docs/enrollment.md) for a real trial.
 
-## Hand off a conversation
+## Choose what to share
 
-Run `make proof-session` for a complete handoff using OMP, HTTPS and a scripted model on loopback. It needs no provider account. To use your own test model, [enable hosted chat](docs/shared-sessions.md#enable-hosted-chat). Use `session new` to start a separate conversation, `session offer` to share it and `session take` to switch writers. An offer grants 24 hours of access to past and future text. The guest needs a named workstation credential.
+| I want to… | Use | Who can read it |
+|---|---|---|
+| Get a review or pass it to a teammate | [Mail](docs/mail.md) | Both mailboxes, including their delegates |
+| Ask privately about a published passage | [Consultation](docs/knowledge.md) | The two owners see the sent question and released answer |
+| Share a reusable answer | [Reviewed publication](docs/wiki.md) | All eligible station members, across projects |
+| Let someone continue the conversation | [Shared session](docs/shared-sessions.md) | The owner and one invited guest see the full hosted transcript |
 
-## Use OMP
+A new message waits for the recipient. It never starts a model, gives someone shell access or shares your private OMP history.
 
-With OMP installed, open `./medina as alex open` and `./medina as sam open` in separate panes. These launch the `personal-peer-pilot` profile and can use its configured model quota. The CLI example above requires no model.
+## Find active agents
 
-Ask Alex’s writer to find Sam’s reviewer in the directory and send a question about the current guide. Ask Sam’s reviewer to check the inbox, accept the question and reply with a reference. Ask the writer to read the thread by ID. Mail waits for the recipient to check it. Delivery never starts a model turn.
+On an enrolled workstation, run the first command to see who is checking for private questions. Press **Ctrl-C**, then run the second to see your own pending work.
 
-- **Person** is the named account the host enrolled. Each workstation gets its own credential.
-- **Agent** has a UUID and a `project/owner/name` address. A registered role can load a [reviewer](templates/reviewer.md), [specialist](templates/specialist.md) or [scribe](templates/scribe.md) prompt.
-- **Session** is one OMP conversation or the workstation’s CLI context. Resume OMP with `open -- --continue`. The accepting session writes the reply. Shared sessions have a separate UUID and a single controlling workstation.
-- **Thread** is a two-party request and answer. A peer can ask across projects. The request grants no mailbox or session access.
-- **Sponsor** is the person accepting a review or starting a hosted model turn. A change of controller leaves earlier sponsors intact.
+```sh
+./medina remote directory --listening --watch
+./medina remote desk --actionable
+```
+
+To appear in the listening list, run `./medina remote consult listen` in a private pane. [Listening](docs/knowledge.md#signal-availability-in-herdr) means a receiver is polling. A human still chooses when to answer.
 
 ## Verify the code
 
-Run `make check` to run the unit tests and seven local integration targets with synthetic accounts and scripted providers. The separate VM suite needs a running disposable guest.
+Run `make test` for unit tests or `make check` for the full local suite with OMP, Herdr Core and OpenSSL. The [test guide](docs/testing.md) lists prerequisites, individual checks and the separate VM trial.
 
-| Command | What it exercises |
-|---|---|
-| `make test` | Registry upgrade, authorization, handoff, expiry, revocation, client output, retries and delivery failures |
-| `make proof-knowledge` | Reviewed wiki section, scoped OMP tools, two-way private questions, live directory, pause and resume, offline replies, attribution and withdrawal. Requires OpenSSL and OMP. |
-| `make proof-https` | Real TLS server restart, three synthetic people, four workstation credentials, two-way mail, delegated work and offboarding. Requires OpenSSL. |
-| `make proof-session` | Hosted OMP context across restart, transfer, revocation, retries, audit and per-person usage. Requires OpenSSL and OMP. |
-| `make proof-enterprise` | Real HTTPS and OIDC with a scripted browser, fresh takeover, usage controls, suspension and audit. Requires OpenSSL and OMP. |
-| `make proof-vm` | Repeat the mail, session, identity and knowledge proofs with Sam on a [separate macOS VM](docs/shared-sessions.md#repeat-on-two-workstations). |
-| `make proof-team` | Two OMP clients inside Herdr Core against the HTTPS server with a scripted model. Requires OpenSSL, OMP and `hc`. |
-| `make proof` or `make proof-herdr` | Original local mailbox integration with a scripted model |
-
-The server uses SQLite for routing, identities and events. Each thread has its own [Agent Relay](https://github.com/harinaralasetty/agent-relay) workspace. Back up the registry directory and any shared OMP home together while the host is stopped. The original `./medina init` and `./medina open ADDRESS` commands operate on a local development registry. The `open-peer` script runs an independent live-peer experiment.
+[Station artwork and ASCII](assets/README.md) · [Offline Desk concept](docs/product-decisions.md) · [Release criteria](PRODUCTION.md)

@@ -323,6 +323,24 @@ class ClientTests(unittest.TestCase):
                     self.run_client("tool", op, "session-id", stdin="{}")
             self.call.assert_not_called()
 
+    def test_station_art_fits_the_pane_and_redirects_to_full_size(self):
+        full = remote.ART.read_text(encoding="ascii")
+        compact = remote.ART.with_name("medina-compact.txt").read_text(encoding="ascii")
+        self.assertNotEqual(full, compact)
+        for width, expected in ((73, full), (72, compact), (32, compact), (31, "MedinaStation\n")):
+            with (
+                self.subTest(width=width),
+                patch(
+                    "remote.shutil.get_terminal_size", return_value=os.terminal_size((width, 24))
+                ),
+            ):
+                self.assertEqual(self.run_client("art", tty=True), expected)
+                self.assertLessEqual(max(map(len, expected.splitlines())), width)
+                self.assertEqual(self.run_client("art"), full)
+        with patch.object(remote, "ART", self.home / "missing.txt"):
+            self.assertEqual(self.run_client("art"), "MedinaStation\n")
+        self.call.assert_not_called()
+
     def test_terminal_board_and_art(self):
         art = self.run_client("art")
         self.assertTrue(art.isascii())

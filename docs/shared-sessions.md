@@ -1,5 +1,7 @@
 # Hand an OMP conversation to another person
 
+[All guides](README.md) · [Enable chat](#enable-hosted-chat) · [Take turns](#work-from-herdr-panes) · [Recover a failed turn](#what-happens-if-a-turn-fails)
+
 Use a shared session when the next person needs the conversation so far. Use a [review handoff](../HOSTING.md#4-exchange-work-and-transfer-a-review) when they only need to finish a request. A shared session starts fresh on the host. The selected agent supplies its owner and project. Its local OMP history, specialist prompt, shell, working tree and personal provider login stay on the workstation.
 
 ## What crosses the network
