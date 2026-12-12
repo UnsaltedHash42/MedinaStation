@@ -70,6 +70,14 @@ Once the server starts, deliver each file privately to the intended person. **An
 
 **Each workstation** · Follow [Connect a workstation](docs/enrollment.md#recipient). Verify that `./medina remote mine` shows your own address with `owner`. Once both people enroll, run `./medina remote directory` and look for both addresses.
 
+### Live notifications
+
+Run one station process. Workstations connect **outbound** to the same host and port for `/v1/call` (HTTPS) and `/v1/notify` (WSS). No workstation needs an inbound mail port or a route to a teammate’s laptop. The host stores mail before it signals subscribed clients. The [client fetches the details](docs/flows.md#4-live-mail-notifications) over HTTPS.
+
+The pilot allows 16 live subscriptions within the host’s 32-connection limit. Each OMP mail session, `listen` pane and `consult listen` pane uses one subscription. The host rechecks access before each signal and every four seconds while idle. If the live slots fill up or the network blocks WebSockets, [listeners fall back](docs/mail.md#listen-for-mail) to HTTPS checks every 20 seconds. Update the host first so these calls are available.
+
+### Hosted models
+
 **Optional model access** · Mail, manual private answers and approved excerpts work with the command above. To enable [hosted conversations](docs/shared-sessions.md#enable-hosted-chat), add `--omp-home` and `--omp-model`. Every enrolled owner can then use the service model. [Knowledge model turns](docs/knowledge.md#optional-model-turns) also require `--knowledge-funding`.
 
 ## 4. Exchange work and transfer a review

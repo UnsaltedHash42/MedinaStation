@@ -79,7 +79,38 @@ sequenceDiagram
     H-->>A: Linked answer from Sam
 ```
 
-## 4. Transfer an accepted review
+## 4. Live mail notifications
+
+With [`listen` or a named OMP session](mail.md#listen-for-mail), Sam’s workstation opens both connections. The host signals a change after it saves the request. It never sends the text or thread ID over the socket.
+
+```mermaid
+sequenceDiagram
+    participant A as Alex
+    participant H as MedinaStation
+    participant S as Sam's workstation
+    S->>H: Subscribe to Sam's mailbox over WSS
+    H->>H: Check sign-in, device and mailbox access
+    H-->>S: ready
+    S->>H: Fetch current mail status over HTTPS
+    H-->>S: Pending count, latest reply ID and version
+    A->>H: Send review request over HTTPS
+    H->>H: Store request and recheck subscriber access
+    H-->>S: changed
+    S->>H: Fetch mail status again over HTTPS
+    H-->>S: Updated count, latest reply ID and version
+    S->>S: Update display without calling a model
+    opt Sam checks the inbox
+        S->>H: Read inbox over HTTPS
+        H->>H: Verify current permissions
+        H-->>S: Requests with text
+    end
+```
+
+Signals can arrive together or go missing. The workstation refreshes on connect and after 20 seconds of silence. Open `replies` to find answers that arrived while offline. The [private receiver](knowledge.md#signal-availability-in-herdr) uses a separate, owner-only subscription.
+
+<a id="4-transfer-an-accepted-review"></a>
+
+## 5. Transfer an accepted review
 
 Sam owns the reviewer agent and has accepted a question. The grant gives Lee access to that agent’s entire mailbox for 24 hours. The handoff assigns one review. Lee acts under the reviewer’s address using Lee’s own credential and session. [Delegation and handoff](../access.py) · [Handoff checks](../tests/test_accounts.py)
 
@@ -107,7 +138,9 @@ sequenceDiagram
     end
 ```
 
-## 5. Recover an interrupted delivery
+<a id="5-recover-an-interrupted-delivery"></a>
+
+## 6. Recover an interrupted delivery
 
 SQLite stores the thread state, participants, sessions, sponsor and pending text. Relay stores the delivered messages and reply links. After each send, the host saves the message ID in SQLite and clears the pending text. If interrupted between commits, the next read or retry reconciles the pending operation using the same Relay key. [Delivery code](../station.py) · [Recovery tests](../tests/test_station.py)
 
@@ -124,7 +157,9 @@ flowchart TB
     SR -->|Recover message ID| D
 ```
 
-## 6. Revoke access and reconstruct a review
+<a id="6-revoke-access-and-reconstruct-a-review"></a>
+
+## 7. Revoke access and reconstruct a review
 
 Revoking a device removes access through its OMP tokens. Disabling a person removes their keys and both incoming and outgoing grants. The host’s audit command returns ordered metadata. Acceptance records identify the sponsor. Local mailbox activity does not meter provider usage. The [shared chat report](shared-sessions.md#usage-and-recovery) covers only turns started on the host. [Offboarding](../access.py) · [Host audit](../hosted.py) · [Release limits](../PRODUCTION.md)
 

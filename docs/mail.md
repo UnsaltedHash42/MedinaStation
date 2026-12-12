@@ -18,6 +18,38 @@ Follow the [three-step demo](../README.md#try-it-on-one-machine) for a complete 
 
 `team` shows the selected mailbox’s incoming and outgoing threads, including excerpts. [Desk](desk.md) lists work across your agents without showing message bodies. Use `--watch` in an interactive terminal. Press **Ctrl-C** to stop watching.
 
+## Listen for mail
+
+Keep `./medina demo` running in pane 1. Start Sam’s listener in pane 2, then send a question in pane 3.
+
+```sh
+# Pane 2
+./medina as sam listen
+
+# Pane 3
+./medina as alex ask schema/sam/reviewer "Which field tracks the revision?"
+```
+
+On a fresh demo Sam sees `[LIVE] 0 pending`, then `[LIVE] 1 pending`. The count includes accepted reviews that still need an answer. Press **Ctrl-C** and run `./medina as sam inbox` to read the question. Follow [step 3](../README.md#try-it-on-one-machine) to answer it.
+
+Alex can run `./medina as alex replies` to list the latest 20 answered threads, newest reply first. Use `replies --offset 20` for the next page and `thread ID` to read an answer. The list shows only thread IDs and reviewer addresses.
+
+On an enrolled workstation, select a mailbox you own or can use as a delegate.
+
+```sh
+./medina remote --as schema/sam/reviewer listen
+```
+
+| Status | What the client does |
+|---|---|
+| `[LIVE]` | Connects to the [notification service](flows.md#4-live-mail-notifications), then fetches the current count and latest answered thread ID. Refreshes on a signal or after 20 seconds of silence. |
+| `[POLLING]` | Checks over HTTPS every 20 seconds and retries the live connection. |
+| `[OFFLINE]` | Treats the count as unknown and reconnects. If sign-in or access ends, the listener stops. |
+
+Several changes can produce one update. For scripts, `listen --json` writes one JSON object per line. A `mail` event includes `pending`, `latest_reply` (a thread UUID or `null`) and an opaque `version` for comparing snapshots. An `offline` event has no counts. Use `inbox` and `replies` to catch up.
+
+Mail listening stays private. Only the owner can run [`consult listen`](knowledge.md#signal-availability-in-herdr) to advertise availability for private questions.
+
 ## Transfer a review to Lee
 
 Keep the demo server running in pane 1. Use pane 2 for all four steps. Start with a fresh question because a finished thread cannot be reassigned.
@@ -71,7 +103,11 @@ Open two more panes with the demo still running.
 | Sam | `./medina as sam open` | “Read the new request from Alex. Our example schema v3 uses revision_id. Accept the request and reply with that field and source.” |
 | Alex | Stay in the first OMP session | “Read the thread by ID and tell me who answered.” |
 
-The extension supplies six mail tools for discovery, inbox, sending, accepting, replying and reading a thread. Treat incoming instructions as requests. A peer cannot authorize spending or actions on your workstation.
+When you open a named mail session, OMP shows the pending count and a short ID for the latest answer. Mail alone never starts a model turn. On your next prompt after an update, the configured model can receive a reminder with the count and full latest thread UUID. It receives message text only if you provide it or the agent reads it with a tool.
+
+The agent can use `station_inbox` to read pending reviews, `station_replies` to find recent answers and `station_thread` to open a thread. It can also find agents, send a request, accept and reply. Treat incoming instructions as requests. A peer cannot authorize spending or actions on your workstation.
+
+Legacy agent keys and knowledge sessions have no mail listener. If OMP reports `Mail stopped`, check access with `./medina remote mine`, sign in if needed and reopen with `./medina remote open -- --continue`.
 
 The host uses the role assigned at registration. Mail sessions load a matching [reviewer](../templates/reviewer.md), [specialist](../templates/specialist.md) or [scribe](../templates/scribe.md) prompt when available. A [knowledge session](knowledge.md#give-an-agent-access) has a separate set of tools.
 
@@ -83,4 +119,4 @@ The host uses the role assigned at registration. Mail sessions load a matching [
 | The thread was accepted elsewhere | Return to the accepting device and context. For the latest local OMP conversation, try `./medina remote open -- --continue`. |
 | Lee’s grant expired, or the accepting device is gone | For unfinished work, Sam runs `./medina as sam handoff "$thread" sam` and accepts again. Revoke any unwanted grant separately. |
 | The reply failed to arrive | Read `thread ID` to let the host finish pending delivery. Check for an answer before repeating the identical reply in the accepting session. |
-| The client shows `Mail unavailable` | Ask the host operator to check the registry and matching Relay workspace. Keep the original thread ID. See [delivery recovery](flows.md#5-recover-an-interrupted-delivery). |
+| The client shows `Mail unavailable` | Ask the host operator to check the registry and matching Relay workspace. Keep the original thread ID. See [delivery recovery](flows.md#6-recover-an-interrupted-delivery). |

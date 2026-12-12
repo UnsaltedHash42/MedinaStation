@@ -16,7 +16,7 @@ from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.routing import Route
+from starlette.routing import Route, WebSocketRoute
 
 import budgets
 import consultations
@@ -25,6 +25,7 @@ import enrollment
 import identity
 import knowledge
 import ledger
+import notifications
 import receivers
 from access import (
     UnknownCredential,
@@ -68,6 +69,8 @@ def dispatch(
         if token.startswith("kb_") and op not in consultations.AGENT_TOOLS:
             raise PermissionError("This credential only permits published knowledge and proposals")
         if token.startswith("mail_") and op not in (
+            "mail_status",
+            "replies",
             "directory",
             "thread",
             "inbox",
@@ -116,6 +119,17 @@ def dispatch(
                 if key:
                     return 200, authorized(s, key["person"])
             actor, device = authenticate(s, digest, address, workload=workload)
+            if op in ("mail_status", "replies"):
+                if not device:
+                    raise PermissionError("A named workstation is required")
+                if op == "replies":
+                    offset = args.get("offset", "0")
+                    if set(args) - {"offset"} or not re.fullmatch(r"[0-9]{1,10}", offset):
+                        raise ValueError("Expected a nonnegative reply offset")
+                    return 200, notifications.replies(s, actor["id"], int(offset))
+                if args:
+                    raise ValueError("Unexpected mail status option")
+                return 200, notifications.mail_status(s, actor["id"])
         s.principal = actor["principal"]
         s.device = device
         address = actor["address"]
@@ -209,6 +223,7 @@ def app(
                 ledger.verify(station.db, ledger.load_checkpoint(audit_anchor))
 
     shared = SharedSessions(root, runner, knowledge_funding=knowledge_funding)
+    notices = notifications.Notifications(root)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -230,6 +245,8 @@ def app(
                 raise TypeError("Expected a JSON object")
             ticket = request.headers.get("x-medina-login", "")
             code, result = await run_in_threadpool(dispatch, root, auth[7:], data, shared, ticket)
+            if code == 200:
+                notices.changed(data["op"], result)
         except SessionConflict as exc:
             return JSONResponse({"error": str(exc)}, status_code=409)
         except budgets.BudgetExceeded as exc:
@@ -249,7 +266,13 @@ def app(
             return JSONResponse({"error": str(exc)}, status_code=400)
         return JSONResponse(result, status_code=code, headers={"Cache-Control": "no-store"})
 
-    return Starlette(routes=[Route("/v1/call", call, methods=["POST"])], lifespan=lifespan)
+    return Starlette(
+        routes=[
+            Route("/v1/call", call, methods=["POST"]),
+            WebSocketRoute("/v1/notify", notices.subscribe),
+        ],
+        lifespan=lifespan,
+    )
 
 
 def add_omp_options(parser: argparse.ArgumentParser) -> None:
@@ -351,6 +374,9 @@ def main() -> None:
             port=args.port,
             ssl_certfile=args.cert,
             ssl_keyfile=args.key,
+            ws_max_size=1024,
+            ws_max_queue=1,
+            ws_per_message_deflate=False,
             access_log=False,
             proxy_headers=False,
             limit_concurrency=32,

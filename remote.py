@@ -1,8 +1,12 @@
 """MedinaStation workstation client. Requires Python 3.9+ and the server's trusted certificate."""
 
+# Standalone Python 3.9 and 3.10 have a distinct asyncio.TimeoutError.
+# ruff: noqa: UP041
+
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import json
 import os
@@ -10,6 +14,7 @@ import secrets
 import shutil
 import ssl
 import sys
+import threading
 import time
 from http.client import HTTPException
 from pathlib import Path
@@ -26,7 +31,7 @@ from uuid import UUID
 
 ROOT = Path(__file__).resolve().parent
 ART = ROOT / "assets" / "medina.txt"
-MAIL_TOOLS = ("directory", "inbox", "request", "accept", "reply", "thread")
+MAIL_TOOLS = ("directory", "inbox", "request", "accept", "reply", "thread", "replies")
 KNOWLEDGE_TOOLS = ("kb_find", "kb_read", "kb_propose", "copy_ask", "qa_propose")
 OFFER_NOTICE = "This shares all past and future text in this session for 24 hours. Mailbox access stays unchanged."
 
@@ -47,9 +52,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def call(
-    op: str, session: str | None = None, args: dict | None = None, address: str | None = None
-) -> dict | list:
+def _connection() -> tuple[str, ssl.SSLContext, dict]:
     home = Path(os.environ.get("MEDINA_CLIENT", Path.home() / ".medinastation"))
     endpoint = (home / "endpoint").read_text().strip()
     if not endpoint.startswith("https://"):
@@ -58,25 +61,187 @@ def call(
     if not token:
         token = (home / "client.key").read_text().strip()
     context = ssl.create_default_context(cafile=str(home / "server.crt"))
+    headers = {"Authorization": "Bearer " + token}
+    login_key = home / "login.key"
+    if not token.startswith(("mail_", "kb_")) and login_key.is_file():
+        headers["X-Medina-Login"] = login_key.read_text().strip()
+    return endpoint.rstrip("/"), context, headers
+
+
+def call(
+    op: str, session: str | None = None, args: dict | None = None, address: str | None = None
+) -> dict | list:
+    endpoint, context, headers = _connection()
     payload = {"op": op, "session": session, "args": args or {}}
     if address is not None:
         payload["address"] = address
     request = Request(
-        endpoint.rstrip("/") + "/v1/call",
+        endpoint + "/v1/call",
         data=json.dumps(payload, ensure_ascii=False).encode(),
-        headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+        headers={"Content-Type": "application/json", **headers},
     )
-    login_key = home / "login.key"
-    if not token.startswith(("mail_", "kb_")) and login_key.is_file():
-        request.add_header("X-Medina-Login", login_key.read_text().strip())
     opener = build_opener(ProxyHandler({}), HTTPSHandler(context=context), NoRedirect())
     try:
         with opener.open(request, timeout=20) as response:
             return json.load(response)
     except HTTPError as exc:
+        if op in ("mail_status", "qa_listen") and 500 <= exc.code < 600:
+            raise ConnectionError("Station temporarily unavailable") from exc
         raise ValueError(
             f"Server returned {exc.code}: {exc.read(400).decode(errors='replace')}"
         ) from exc
+    except URLError as exc:
+        if isinstance(exc.reason, ssl.SSLCertVerificationError):
+            raise exc.reason from exc
+        raise
+
+
+async def _subscribe(channel: str, address: str | None):
+    # A standalone workstation can still use HTTPS when upgrades are unavailable.
+    try:
+        import websockets
+        from websockets.asyncio.client import connect
+        from websockets.exceptions import WebSocketException
+    except ImportError:
+        return None
+    if not websockets.__version__.startswith("15."):
+        return None
+
+    class DirectConnect(connect):
+        def process_redirect(self, exc: Exception) -> Exception:
+            # Never replay the workstation credentials at a redirect destination.
+            return exc
+
+    endpoint, context, headers = _connection()
+    headers["X-Medina-Channel"] = channel
+    if address is not None:
+        if not 1 <= len(address) <= 98:
+            raise ValueError("Expected an agent address of 1–98 characters")
+        headers["X-Medina-Agent"] = address
+    if any(not value.isascii() or not value.isprintable() for value in headers.values()):
+        raise ValueError("Invalid notification header")
+    try:
+        return await DirectConnect(
+            "wss://" + endpoint[len("https://") :] + "/v1/notify",
+            ssl=context,
+            additional_headers=headers,
+            proxy=None,
+            compression=None,
+            open_timeout=3,
+            close_timeout=1,
+            max_size=256,
+            max_queue=4,
+        )
+    except ssl.SSLCertVerificationError:
+        raise
+    except (OSError, asyncio.TimeoutError, WebSocketException):
+        return None
+
+
+async def _notice(stream, expected: str, timeout: int) -> None:
+    from websockets.exceptions import ConnectionClosed, WebSocketException
+
+    try:
+        raw = await asyncio.wait_for(stream.recv(), timeout)
+    except WebSocketException as exc:
+        if isinstance(exc, ConnectionClosed) and exc.rcvd and exc.rcvd.code == 1008:
+            raise PermissionError("Station access changed. Check your login and mailbox.") from exc
+        raise ConnectionError("Notification stream closed") from exc
+    if json.loads(raw) != {"event": expected}:
+        raise ValueError("Unexpected notification")
+
+
+def watch_notifications(channel: str, address: str | None, refresh, offline) -> None:
+    asyncio.run(_watch_notifications(channel, address, refresh, offline))
+
+
+async def _watch_notifications(channel: str, address: str | None, refresh, offline) -> None:
+    """Subscribe before fetching so a change during catch-up stays queued."""
+    delay = 1
+    while True:
+        try:
+            stream = await _subscribe(channel, address)
+            try:
+                live = stream is not None
+                if live:
+                    try:
+                        await _notice(stream, "ready", 5)
+                    except (asyncio.TimeoutError, ConnectionError):
+                        # Some intermediaries upgrade but never forward the first frame.
+                        live = False
+                while True:
+                    if await asyncio.to_thread(refresh, live) is False:
+                        return
+                    delay = 1
+                    if not live:
+                        break
+                    try:
+                        await _notice(stream, "changed", 20)
+                    except asyncio.TimeoutError:
+                        # Refresh even without a hint, including the private receiver lease.
+                        pass
+            finally:
+                if stream is not None:
+                    await stream.close()
+            await asyncio.sleep(20)
+        except (FileNotFoundError, PermissionError, ssl.SSLCertVerificationError, BrokenPipeError):
+            raise
+        except (OSError, HTTPException):
+            offline()
+            await asyncio.sleep(delay)
+            delay = min(10, delay * 2)
+
+
+def _stop_with_parent() -> None:
+    # OMP holds this pipe open for the life of its session, even with no terminal.
+    while os.read(0, 1):
+        pass
+    os._exit(0)
+
+
+def listen_mail(args: argparse.Namespace) -> None:
+    if os.environ.get("MEDINA_LISTENER_PIPE") == "1":
+        threading.Thread(target=_stop_with_parent, daemon=True).start()
+    machine = getattr(args, "json", False) or not sys.stdout.isatty()
+    previous = None
+
+    def show(event: dict, text: str) -> None:
+        nonlocal previous
+        current = json.dumps(event) if machine else text
+        if (event, current) != previous:
+            print(current, flush=True)
+            previous = (event, current)
+
+    def refresh(push: bool) -> None:
+        status = call("mail_status", address=args.address)
+        if not isinstance(status, dict) or "latest_reply" not in status:
+            raise ValueError("Invalid mail status")
+        pending, last = status.get("pending"), status.get("latest_reply")
+        if (
+            type(pending) is not int
+            or pending < 0
+            or (last is not None and (not isinstance(last, str) or str(UUID(last)) != last))
+            or not isinstance(status.get("version"), str)
+        ):
+            raise ValueError("Invalid mail status")
+        label = "[LIVE]" if push else "[POLLING]"
+        line = f"{label} {pending} pending / inbox"
+        if last:
+            line += f" / latest reply: thread {last}"
+        show(
+            {
+                "event": "mail",
+                "pending": pending,
+                "latest_reply": last,
+                "version": status["version"],
+            },
+            line,
+        )
+
+    def offline() -> None:
+        show({"event": "offline"}, "[OFFLINE] Mail status unknown. Reconnecting.")
+
+    watch_notifications("mail", args.address, refresh, offline)
 
 
 def terminal_text(value: object) -> str:
@@ -237,6 +402,8 @@ def render(op: str, data: dict | list, *, watch: bool = False) -> str:
         rows = [agent_label(actor) for actor in data] or ["No agents available."]
     elif op == "inbox":
         rows = [line for item in data for line in render_thread(item)] or ["Inbox empty."]
+    elif op == "replies":
+        rows = [f"{item['id']}  /  {item['reviewer']}" for item in data] or ["No replies yet."]
     elif op == "delegates":
         rows = [f"{entry['person']}  /  expires {entry['expires_at']} UTC" for entry in data]
         if not rows:
@@ -372,6 +539,10 @@ def parse_args() -> argparse.Namespace:
     )
     directory.add_argument("--watch", action="store_true", help="refresh every five seconds")
     command("inbox", "list requests waiting for a response")
+    command("listen", "watch mail counts and the latest answered thread without opening messages")
+    command("replies", "list 20 answered outgoing thread IDs, newest reply first").add_argument(
+        "--offset", default=argparse.SUPPRESS, help="skip this many recent replies"
+    )
     desk = command("desk", "show my reviews, sent requests and shared chat invitations")
     desk.add_argument("--project", default=argparse.SUPPRESS, help="filter by local agent project")
     desk.add_argument(
@@ -495,11 +666,14 @@ def main() -> None:
 
         print(json.dumps(wiki_bridge.run_client(args, call), indent=2))
         return
+    if args.cmd == "listen":
+        listen_mail(args)
+        return
     if args.cmd in ("kb", "copy", "consult"):
         import knowledge_client
 
         if args.cmd == "consult" and args.action == "listen":
-            knowledge_client.listen(args, call)
+            knowledge_client.listen(args, call, watch_notifications)
             return
         print(json.dumps(knowledge_client.run_client(args, call), indent=2))
         return

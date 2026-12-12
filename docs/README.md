@@ -4,7 +4,7 @@
 
 **[Run the local demo](../README.md#try-it-on-one-machine)** · [Printable guide](MedinaStation-quickstart.pdf) · [Data flows](flows.md)
 
-Open [`docs/quickstart.html`](quickstart.html) from the checkout for a local walkthrough with copy buttons. On macOS, run `open docs/quickstart.html`. The page fills in a demo thread ID without connecting to the station.
+Open [`docs/quickstart.html`](quickstart.html) from the checkout for a local walkthrough with copy buttons. On macOS, run `open docs/quickstart.html`. The page fills in a demo thread ID without connecting to the station. Use **Live mail** on page 3 to watch a request arrive and find replies after a disconnect.
 
 ## Start here
 
@@ -28,7 +28,7 @@ If you own more than one agent, select one with `./medina remote --as docs/alex/
 ## Work with the team
 
 - **[See who’s listening](knowledge.md#signal-availability-in-herdr)** or [check your Desk](desk.md) for requests, reviews and offers.
-- **[Ask for a review](mail.md)**, hand it to a delegate, or [work from OMP](mail.md#work-from-omp).
+- **[Ask for a review](mail.md)**, [listen for mail](mail.md#listen-for-mail), hand off a review or [work from OMP](mail.md#work-from-omp).
 - **[Ask privately](knowledge.md)** about a specific revision. Only the two owners see the exchanged text through the client.
 - **[Publish from the team wiki](wiki.md)** or stage an edit for a maintainer. Approved text becomes visible across projects.
 - **[Share a conversation](shared-sessions.md)** when another person needs the history to take the next turn.
@@ -47,7 +47,7 @@ Consider `schema/sam/reviewer`. The project is `schema`, the owner is Sam and th
 | Receipt | The ID for a private question about a publication. A proposal stays with its owner until sent. |
 | Sponsor | The person who accepted a review or submitted a hosted model turn. Usage records track responsibility. Provider credentials determine the actual bill. |
 
-The host stores mail, publications, private questions and hosted transcripts. Trust the host operator with that content. Ordinary collaboration leaves your local OMP session and provider credentials on your workstation. Read the [six mailbox diagrams](MedinaStation-flows.pdf) or [editable diagrams](flows.md).
+The host stores mail, publications, private questions and hosted transcripts. Trust the host operator with that content. Ordinary collaboration leaves your local OMP session and provider credentials on your workstation. See the [seven mailbox diagrams](MedinaStation-flows.pdf) or the [editable notification flow](flows.md#4-live-mail-notifications).
 
 ## Operate a station
 

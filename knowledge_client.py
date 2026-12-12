@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import secrets
 import sys
-import time
 from http.client import HTTPException
 
 
@@ -93,34 +92,40 @@ def add_client(subs: argparse._SubParsersAction) -> None:
                     cmd.add_argument("--hash", required=True, help="draft_hash from consult show")
 
 
-def listen(args: argparse.Namespace, call) -> None:
+def listen(args: argparse.Namespace, call, watch) -> None:
     if not sys.stdout.isatty() or getattr(args, "json", False):
         raise ValueError("consult listen needs a private interactive terminal")
     lease = {}
+
+    def refresh(push: bool) -> bool:
+        nonlocal lease
+        result = call("qa_listen", args=lease, address=args.address)
+        if result["availability"] == "paused":
+            lease = {}
+            print("\033[2J\033[HPaused. Use consult resume before listening.", flush=True)
+            return False
+        lease = {"listener": result["listener"]}
+        address = result["address"]
+        mode = "live" if push else "polling"
+        lines = [
+            f"[LISTENING]  {address}  /  {result['pending']} pending  /  {mode}",
+            "Your team can see that this receiver is listening. Ctrl-C to stop.",
+        ]
+        for row in result["items"]:
+            lines.append(f"  {row['id']}  /  expires {row['expires_at']} UTC")
+        if result["pending"]:
+            lines.append(f"Use --as {address} consult show RECEIPT in another private pane.")
+        if result["pending"] > len(result["items"]):
+            lines.append("Use desk --actionable for the full list.")
+        output = "\n".join("".join(c if c.isprintable() else " " for c in line) for line in lines)
+        print("\033[2J\033[H" + output, flush=True)
+        return True
+
+    def offline() -> None:
+        print("\033[2J\033[H[OFFLINE] Private queue unknown. Reconnecting.", flush=True)
+
     try:
-        while True:
-            result = call("qa_listen", args=lease, address=args.address)
-            if result["availability"] == "paused":
-                lease = {}
-                print("\033[2J\033[HPaused. Use consult resume before listening.", flush=True)
-                return
-            lease = {"listener": result["listener"]}
-            address = result["address"]
-            lines = [
-                f"[LISTENING]  {address}  /  {result['pending']} pending",
-                "Your team can see that this receiver is listening. Ctrl-C to stop.",
-            ]
-            for row in result["items"]:
-                lines.append(f"  {row['id']}  /  expires {row['expires_at']} UTC")
-            if result["pending"]:
-                lines.append(f"Use --as {address} consult show RECEIPT in another private pane.")
-            if result["pending"] > len(result["items"]):
-                lines.append("Use desk --actionable for the full list.")
-            output = "\n".join(
-                "".join(c if c.isprintable() else " " for c in line) for line in lines
-            )
-            print("\033[2J\033[H" + output, flush=True)
-            time.sleep(20)
+        watch("consult", args.address, refresh, offline)
     finally:
         if lease:
             print("\033[2J\033[HReceiver stopped.", flush=True)

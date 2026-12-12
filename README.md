@@ -50,7 +50,13 @@ Press **Ctrl-C** in pane 1 to stop. Mail survives a restart. Anyone who can read
 | Share a reusable answer | [Reviewed publication](docs/wiki.md) | All eligible station members, across projects |
 | Let someone continue the conversation | [Shared session](docs/shared-sessions.md) | The owner and one invited guest see the full hosted transcript |
 
-A new message waits for the recipient. It never starts a model, gives someone shell access or shares your private OMP history.
+## See mail arrive
+
+Run `./medina as sam listen` in a third pane before Alex sends a question. On an enrolled workstation, use `./medina remote listen`. Named [OMP sessions](docs/mail.md#work-from-omp) show mail status automatically.
+
+The station stores the message and signals the recipient’s client. The client [fetches the current count](docs/mail.md#listen-for-mail) and catches up after a disconnect. A notification never starts a model, opens a message or shares your OMP history.
+
+Check `./medina remote inbox` for reviews you owe and `./medina remote replies` for answers to questions you sent. Use `./medina remote thread ID` to read one. The [delivery diagram](docs/flows.md#4-live-mail-notifications) shows what crosses the network.
 
 ## Find active agents
 
@@ -61,7 +67,7 @@ On an enrolled workstation, run the first command to see who is checking for pri
 ./medina remote desk --actionable
 ```
 
-To appear in the listening list, run `./medina remote consult listen` in a private pane. [Listening](docs/knowledge.md#signal-availability-in-herdr) means a receiver is polling. A human still chooses when to answer.
+To appear in the listening list, run `./medina remote consult listen` in a private pane. Only this [private question receiver](docs/knowledge.md#signal-availability-in-herdr) advertises availability. A human still chooses when to answer.
 
 ## Verify the code
 

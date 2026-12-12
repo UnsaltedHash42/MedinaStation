@@ -9,6 +9,7 @@ dependencies = [
     "pyjwt[crypto]>=2.13,<3",
     "starlette",
     "uvicorn",
+    "websockets>=15,<16",
 ]
 
 [tool.uv.sources]

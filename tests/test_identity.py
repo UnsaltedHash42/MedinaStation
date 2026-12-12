@@ -10,6 +10,7 @@ from unittest.mock import patch
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 from test_accounts import NamedProfiles
 from test_sessions import Model
 
@@ -108,6 +109,32 @@ class IdentityTests(NamedProfiles):
         self.assertEqual(
             self.request("alex", "directory", q="sam")[0]["availability"], "queue_only"
         )
+
+    def test_notification_channels_require_current_sign_in(self):
+        self.enable()
+        self.login("alex")
+        self.login("sam")
+        headers = {
+            "Authorization": "Bearer " + self.client_keys["sam"],
+            "X-Medina-Channel": "mail",
+        }
+        url = "wss://testserver/v1/notify"
+        with (
+            self.assertRaises(WebSocketDisconnect),
+            self.client.websocket_connect(url, headers=headers),
+        ):
+            self.fail("Subscription admitted without sign-in")
+        headers["X-Medina-Login"] = self.tickets["sam"]
+        with self.client.websocket_connect(url, headers=headers) as stream:
+            self.assertEqual(stream.receive_json(), {"event": "ready"})
+            self.login("sam")
+            self.request("alex", "request", to=self.reviewer, request_key="notice", question="Hi")
+            self.assertEqual(stream.receive().get("code"), 1008)
+        with (
+            self.assertRaises(WebSocketDisconnect),
+            self.client.websocket_connect(url, headers=headers),
+        ):
+            self.fail("Replaced login admitted")
 
     def test_knowledge_session_is_bound_to_the_parent_login(self):
         self.enable()
