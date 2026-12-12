@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 
+import knowledge
 from station import Station, string
 
 
@@ -39,6 +40,10 @@ def provision(
                 "SELECT 1 FROM people WHERE handle=? AND disabled=1", (owner,)
             ).fetchone():
                 raise ValueError("Account is disabled")
+            if s.db.execute(
+                "SELECT 1 FROM identity_links WHERE person=? AND suspended=1", (owner,)
+            ).fetchone():
+                raise ValueError("Account is suspended")
             account = s.db.execute(
                 "SELECT person FROM person_keys WHERE digest=?", (digest,)
             ).fetchone()
@@ -213,9 +218,7 @@ def delegation(s: Station, actor: dict, op: str, args: dict) -> list[dict] | dic
         raise ValueError("The owner already has access")
     with s.transaction():
         if op == "delegate":
-            if not s.db.execute(
-                "SELECT 1 FROM people WHERE handle=? AND disabled=0", (person,)
-            ).fetchone():
+            if not knowledge.active(s, person):
                 raise ValueError("Delegate must have an active account")
             result = s.db.execute(
                 """INSERT INTO delegates VALUES(?, ?, datetime('now', '+24 hours'))
@@ -257,7 +260,7 @@ def handoff(s: Station, actor: dict, session: str, args: dict) -> dict:
                 raise ValueError("Handoff key already used for a different transfer")
             row = s.db.execute("SELECT * FROM requests WHERE id=?", (request_id,)).fetchone()
             return s._thread(row)
-        if not authorized(s, person, address):
+        if not knowledge.active(s, person) or not authorized(s, person, address):
             raise PermissionError("Grant the recipient access before handing off")
         row = s.db.execute(
             "SELECT * FROM requests WHERE id=? AND recipient=?", (request_id, actor["id"])

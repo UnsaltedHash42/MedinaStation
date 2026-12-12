@@ -102,7 +102,12 @@ def agent_label(actor: dict) -> str:
     handle = actor.get("principal")
     access = actor.get("access")
     context = f"  /  {handle} ({access})" if handle else ""
-    return f"{actor['address']}  /  {actor['role']}{context}"
+    availability = {
+        "listening": "[* LISTENING]  ",
+        "queue_only": "[= QUEUE ONLY]  ",
+        "paused": "[|| PAUSED]  ",
+    }.get(actor.get("availability"), "")
+    return f"{availability}{actor['address']}  /  {actor['role']}{context}"
 
 
 def render_session(data: dict, *, summary: bool = False, watch: bool = False) -> list[str]:
@@ -343,7 +348,18 @@ def parse_args() -> argparse.Namespace:
     command("login", "sign in with the host's identity provider")
     command("logout", "end sign-in and OMP mail access on this workstation")
     command("mine", "list agents you can act as")
-    command("directory", "find agents across projects")
+    directory = command("directory", "find agents across projects")
+    directory.add_argument(
+        "--find", dest="q", default=argparse.SUPPRESS, help="search addresses and roles"
+    )
+    directory.add_argument(
+        "--listening",
+        action="store_const",
+        const="1",
+        default=argparse.SUPPRESS,
+        help="only agents actively polling for private questions",
+    )
+    directory.add_argument("--watch", action="store_true", help="refresh every five seconds")
     command("inbox", "list requests waiting for a response")
     desk = command("desk", "show my reviews, sent requests and shared chat invitations")
     desk.add_argument("--project", default=argparse.SUPPRESS, help="filter by local agent project")
@@ -471,6 +487,9 @@ def main() -> None:
     if args.cmd in ("kb", "copy", "consult"):
         import knowledge_client
 
+        if args.cmd == "consult" and args.action == "listen":
+            knowledge_client.listen(args, call)
+            return
         print(json.dumps(knowledge_client.run_client(args, call), indent=2))
         return
     if args.cmd == "art":
@@ -536,6 +555,8 @@ def main() -> None:
             if op == "session_send":
                 result, status = wait_for_turn(result, payload, args.address, progress=not machine)
         except (ValueError, OSError, HTTPException, KeyboardInterrupt) as exc:
+            if watch:
+                print("\033[2J\033[HRefresh stopped. Current state unknown.", flush=True)
             if op == "session_send":
                 print(
                     f"Check session show {terminal_text(payload['id'])} first. "

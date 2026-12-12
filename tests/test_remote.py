@@ -94,6 +94,36 @@ class ClientTests(unittest.TestCase):
             self.run_client("--as", address, *command)
             self.call.assert_called_with(op, "human-cli", args, address)
 
+    def test_directory_and_receiver_leave_on_interrupt(self):
+        self.call.return_value = [dict(self.actor, availability="listening")]
+        shown = self.run_client("directory", "--find", "alex", "--listening", tty=True)
+        self.assertIn("[* LISTENING]", shown)
+        self.call.assert_called_once_with(
+            "directory", "human-cli", {"q": "alex", "listening": "1"}, None
+        )
+        self.call.reset_mock()
+        with self.assertRaises(ValueError):
+            self.run_client("consult", "listen")
+        self.call.assert_not_called()
+        lease = {"listener": "pane"}
+        poll = dict(
+            lease, address=self.actor["address"], availability="listening", pending=0, items=[]
+        )
+        self.call.side_effect = [poll, poll, {}]
+        with (
+            patch.object(remote.time, "sleep", side_effect=[None, KeyboardInterrupt]),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.run_client("consult", "listen", tty=True)
+        self.assertEqual(
+            self.call.call_args_list,
+            [
+                call("qa_listen", args={}, address=None),
+                call("qa_listen", args=lease, address=None),
+                call("qa_leave", args=lease, address=None),
+            ],
+        )
+
     def test_lost_receipt_includes_retry_key(self):
         self.call.side_effect = OSError("timeout")
         error = io.StringIO()

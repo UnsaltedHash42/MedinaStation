@@ -64,12 +64,25 @@ class HostedProfiles(unittest.TestCase):
             person = address.split("/")[1]
             self.enroll(person, person)
 
-    def run_cli(self, *cmd: str, profile: str | None = None, denied: int | None = None) -> str:
+    def run_cli(
+        self,
+        *cmd: str,
+        profile: str | None = None,
+        denied: int | None = None,
+        input_text: str | None = None,
+    ) -> str:
         env = (
             self.env if profile is None else dict(self.env, MEDINA_CLIENT=str(self.root / profile))
         )
         result = subprocess.run(
-            cmd, check=False, cwd=ROOT, env=env, capture_output=True, text=True, timeout=30
+            cmd,
+            input=input_text,
+            check=False,
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
         if denied is None:
             self.assertEqual(result.returncode, 0, result.stderr)

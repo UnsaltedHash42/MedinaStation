@@ -12,12 +12,13 @@ from uuid import uuid4
 
 import budgets
 import knowledge
+import receivers
 from station import Station
-from usage import COUNTERS
+from usage import COUNTERS, measured_counts
 
 FUNDING = ("shared-api", "individual-api", "subscription", "local")
 AGENT_TOOLS = {"kb_find", "kb_read", "kb_propose", "copy_ask", "qa_propose"}
-OPERATIONS = {
+OPERATIONS = receivers.OPERATIONS | {
     "copy_enable",
     "copy_disable",
     "copy_ask",
@@ -100,7 +101,11 @@ def _enabled(s: Station, package: dict) -> bool:
 
 
 def _public(s: Station, package: dict) -> dict:
-    return {**{k: package[k] for k in PUBLIC_FIELDS}, "copy_enabled": _enabled(s, package)}
+    return {
+        **{k: package[k] for k in PUBLIC_FIELDS},
+        "copy_enabled": _enabled(s, package),
+        "availability": receivers.states(s, {package["agent"]})[package["agent"]],
+    }
 
 
 def _selection(package: dict, lines: str | None) -> tuple[int | None, int | None, str]:
@@ -190,12 +195,30 @@ _QUESTION = """
     SELECT c.*,a.owner AS sender,b.owner AS reviewer
     FROM consultations c JOIN agents a ON a.id=c.requester JOIN agents b ON b.id=c.recipient
 """
-_VISIBLE = (
-    _QUESTION
-    + """
+_PARTICIPANT = """
     WHERE (c.requester=:agent OR (c.recipient=:agent AND c.sent_at IS NOT NULL))
 """
-)
+_VISIBLE = _QUESTION + _PARTICIPANT
+
+# List only receipt metadata. Resolve access once for the page without loading
+# question bodies, private replies, usage, or the text of each cited revision.
+_LIST = f"""
+    WITH active AS ({knowledge._ACTIVE}),
+         publications AS (SELECT p.id,p.agent,p.head {knowledge._VISIBLE})
+    SELECT c.id,c.requester,c.state,c.created_at,c.sent_at,c.closed_at,c.expires_at,
+           a.owner AS sender,b.owner AS reviewer,
+           (c.state NOT IN ('expired','withdrawn')
+            AND (c.closed_at IS NULL OR c.closed_at>datetime('now','-7 days'))
+            AND a.owner IN active AND p.id IS NOT NULL
+            AND (c.state!='personal' OR k.package IS NOT NULL)) AS available
+    FROM consultations c JOIN agents a ON a.id=c.requester JOIN agents b ON b.id=c.recipient
+    LEFT JOIN publications p ON p.id=c.package AND p.head=c.revision AND p.agent=c.recipient
+    LEFT JOIN knowledge_copies k ON k.package=c.package AND k.revision=c.revision
+    {_PARTICIPANT}
+    ORDER BY c.closed_at IS NOT NULL,
+        CASE WHEN c.closed_at IS NULL THEN c.expires_at END, c.rowid DESC
+    LIMIT :limit OFFSET :offset
+"""
 
 
 def _live(s: Station, row: sqlite3.Row) -> dict | None:
@@ -221,21 +244,26 @@ def _question(s: Station, actor: dict, receipt: str) -> sqlite3.Row:
     return row
 
 
-def _receipt(s: Station, actor: dict, row: sqlite3.Row, *, summary: bool = False) -> dict:
+def _summary(actor: dict, row: sqlite3.Row, available: bool) -> dict:
     # Never serialize a DB row wholesale. Future columns are private by default.
     mine = row["requester"] == actor["id"]
     result = {key: row[key] for key in ("id", "state", "expires_at", "sent_at", "closed_at")}
     if mine:
         result["created_at"] = row["created_at"]
-    item = _live(s, row)
-    if not item:
+    if not available:
         if row["state"] != "expired":
             result["state"] = "unavailable"
         return result
     result.update(
         direction="outgoing" if mine else "incoming", peer=row["reviewer" if mine else "sender"]
     )
-    if summary:
+    return result
+
+
+def _receipt(s: Station, actor: dict, row: sqlite3.Row) -> dict:
+    item = _live(s, row)
+    result = _summary(actor, row, bool(item))
+    if not item:
         return result
     result.update(
         question=row["question"], reference=_public(s, item), allowed_model=row["allowed_model"]
@@ -250,8 +278,13 @@ def _receipt(s: Station, actor: dict, row: sqlite3.Row, *, summary: bool = False
         result["turn"] = {
             key: turn[key] for key in ("status", "model", "sponsor", "project", "funding", "kind")
         }
-        if turn["usage"]:
-            result["turn"]["usage"] = json.loads(turn["usage"])
+        if turn["usage"] is not None:
+            result["turn"]["usage"] = measured_counts(turn["usage"])
+        if turn["status"] == "complete" and (
+            (row["state"] == "queued" and not turn["draft"])
+            or (row["state"] == "personal" and not row["answer"])
+        ):
+            result["turn"]["output"] = "unavailable"
         if row["state"] == "personal" and row["answer"]:
             result["private_synthesis"] = row["answer"]
         if row["state"] == "queued" and turn["draft"]:
@@ -305,6 +338,18 @@ def _propose(s: Station, actor: dict, args: dict) -> sqlite3.Row:
     return _question(s, actor, receipt)
 
 
+def _same_decision(row: sqlite3.Row, op: str, args: dict) -> bool:
+    if op == "qa_cancel":
+        return row["state"] == "cancelled"
+    if op == "qa_decline":
+        return row["state"] == "declined"
+    if row["state"] != "answered" or not row["answer"]:
+        return False
+    if op == "qa_answer":
+        return row["answer"] == args["answer"]
+    return op == "qa_approve" and hashlib.sha256(row["answer"].encode()).hexdigest() == args["hash"]
+
+
 def _change(
     s: Station, actor: dict, row: sqlite3.Row, item: dict, op: str, args: dict, shared
 ) -> None:
@@ -319,6 +364,10 @@ def _change(
     if op == "qa_send":
         if row["state"] != "proposed" or row["sender"] == row["reviewer"]:
             raise ValueError("Select a pending proposal for another person")
+        if receivers.states(s, {row["recipient"]})[row["recipient"]] == "paused":
+            raise PermissionError(
+                "This agent paused new questions. Your proposal is still private."
+            )
         model = args.get("allow_model")
         if model is not None and (
             not shared or not shared.knowledge_funding or model != shared.runner.model
@@ -330,7 +379,15 @@ def _change(
             (model, shared.runner.profile if model else None, item["expires_at"], rid),
         )
     else:
-        if row["state"] != "queued" and not (op == "qa_cancel" and row["state"] == "proposed"):
+        # A client may lose the response after commit. Acknowledge the same decision
+        # without reopening the receipt, creating an event or releasing a new answer.
+        if row["closed_at"]:
+            if _same_decision(row, op, args):
+                return
+            raise ValueError("Question is not open")
+        if row["state"] != "queued" and not (
+            op == "qa_cancel" and row["state"] in ("proposed", "personal")
+        ):
             raise ValueError("Question is not open")
         answer = None
         if op == "qa_approve":
@@ -490,7 +547,11 @@ def _run(shared, receipt: str) -> None:
             response = shared.runner.knowledge_turn(prompt)
             if response["model"] != turn["model"]:
                 raise ValueError("Unverified model identity")
-            answer = knowledge.plain(response["answer"], "Draft", 4000)
+            # Reject unsuitable output separately from usage for a verified turn.
+            try:
+                answer = knowledge.plain(response["answer"], "Draft", 4000)
+            except ValueError:
+                answer = None
             usage = {
                 k: v
                 for k, v in response["usage"].items()
@@ -525,19 +586,23 @@ def call(s: Station, actor: dict, op: str, args: dict, shared, *, workload: bool
             or (workload and op not in AGENT_TOOLS)
         ):
             raise PermissionError("Select your own named agent")
+        if op in receivers.OPERATIONS:
+            return receivers.call(s, actor, op, args)
         if op in knowledge.OPERATIONS:
             if workload and op == "kb_propose" and "id" in args:
                 raise PermissionError("Agents may only prepare new owner drafts")
             result = knowledge.call(s, actor, op, args)
             if op == "kb_find":
-                return [
-                    _public(s, item) if workload else dict(item, copy_enabled=_enabled(s, item))
-                    for item in result
-                ]
-            if op == "kb_read":
+                states = receivers.states(s, {item["agent"] for item in result})
+                for item in result:
+                    item["availability"] = states[item["agent"]]
+                    item["copy_enabled"] = bool(item["copy_enabled"])
                 if workload:
-                    return {**_public(s, result), "body": result["body"]}
-                return dict(result, copy_enabled=_enabled(s, result))
+                    fields = (*PUBLIC_FIELDS, "copy_enabled", "availability")
+                    return [{k: item[k] for k in fields} for item in result]
+                return result
+            if op == "kb_read":
+                return {**({"body": result["body"]} if workload else result), **_public(s, result)}
             if op == "kb_propose" and workload:
                 return {k: result[k] for k in ("id", "revision", "state")}
             if op in ("kb_publish", "kb_withdraw"):
@@ -555,17 +620,15 @@ def call(s: Station, actor: dict, op: str, args: dict, shared, *, workload: bool
             ):
                 raise ValueError("Expected a limit of 1-100 and a nonnegative offset")
             rows = s.db.execute(
-                _VISIBLE
-                + """ ORDER BY c.closed_at IS NOT NULL,
-                    CASE WHEN c.closed_at IS NULL THEN c.expires_at END, c.rowid DESC
-                    LIMIT :limit OFFSET :offset""",
+                _LIST,
                 {"agent": actor["id"], "limit": int(limit), "offset": int(offset)},
             )
-            return [_receipt(s, actor, row, summary=True) for row in rows]
+            return [_summary(actor, row, row["available"]) for row in rows]
         if op == "qa_propose":
             row = _propose(s, actor, args)
             if workload:
-                return {"id": row["id"], "state": row["state"]}
+                # Replays acknowledge only the proposal, never its private lifecycle.
+                return {"id": row["id"], "state": "proposed"}
         else:
             row = _question(s, actor, args["id"])
             if op != "qa_show":

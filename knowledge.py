@@ -114,7 +114,10 @@ def _listing(s: Station, actor: dict, op: str, args: dict) -> list[dict]:
     offset = _number(args.get("offset", "0"), "offset", low=0)
     if op == "kb_find":
         term = _line(args["q"], "Search", 140) if args.get("q") else ""
-        sql = f"""SELECT {_METADATA} {_VISIBLE}
+        sql = f"""SELECT {_METADATA},
+            EXISTS(SELECT 1 FROM knowledge_copies k
+                   WHERE k.package=p.id AND k.revision=p.head) AS copy_enabled
+            {_VISIBLE}
             AND (instr(lower(r.title),lower(?)) OR instr(lower(r.source),lower(?))
                 OR instr(lower(a.owner),lower(?)) OR instr(lower(r.body),lower(?)))
             ORDER BY r.title COLLATE NOCASE, r.id"""

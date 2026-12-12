@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import secrets
 import sys
+import time
+from http.client import HTTPException
 
 
 def add_client(subs: argparse._SubParsersAction) -> None:
@@ -51,6 +53,10 @@ def add_client(subs: argparse._SubParsersAction) -> None:
                 cmd.add_argument("id")
                 cmd.add_argument("revision")
         else:
+            commands.add_parser("listen", help="show incoming receipt IDs and signal readiness")
+            commands.add_parser("status", help="check this agent's private question availability")
+            commands.add_parser("pause", help="stop this agent's listeners and pause new questions")
+            commands.add_parser("resume", help="accept new questions in the queue again")
             proposal = commands.add_parser("propose", help="prepare a private question from stdin")
             proposal.add_argument("id", metavar="PACKAGE")
             proposal.add_argument("revision")
@@ -85,6 +91,46 @@ def add_client(subs: argparse._SubParsersAction) -> None:
                     )
                 if action == "approve":
                     cmd.add_argument("--hash", required=True, help="draft_hash from consult show")
+
+
+def listen(args: argparse.Namespace, call) -> None:
+    if not sys.stdout.isatty() or getattr(args, "json", False):
+        raise ValueError("consult listen needs a private interactive terminal")
+    lease = {}
+    try:
+        while True:
+            result = call("qa_listen", args=lease, address=args.address)
+            if result["availability"] == "paused":
+                lease = {}
+                print("\033[2J\033[HPaused. Use consult resume before listening.", flush=True)
+                return
+            lease = {"listener": result["listener"]}
+            address = result["address"]
+            lines = [
+                f"[LISTENING]  {address}  /  {result['pending']} pending",
+                "Your team can see that this receiver is listening. Ctrl-C to stop.",
+            ]
+            for row in result["items"]:
+                lines.append(f"  {row['id']}  /  expires {row['expires_at']} UTC")
+            if result["pending"]:
+                lines.append(f"Use --as {address} consult show RECEIPT in another private pane.")
+            if result["pending"] > len(result["items"]):
+                lines.append("Use desk --actionable for the full list.")
+            output = "\n".join(
+                "".join(c if c.isprintable() else " " for c in line) for line in lines
+            )
+            print("\033[2J\033[H" + output, flush=True)
+            time.sleep(20)
+    finally:
+        if lease:
+            print("\033[2J\033[HReceiver stopped.", flush=True)
+            try:
+                call("qa_leave", args=lease, address=args.address)
+            except (OSError, HTTPException, ValueError):
+                print(
+                    "Disconnect unconfirmed. Availability expires within 60 seconds.",
+                    file=sys.stderr,
+                )
 
 
 def run_client(args: argparse.Namespace, call):

@@ -20,6 +20,9 @@ from usage import shared_usage
 
 
 class MeasuredModel(Model):
+    def knowledge_turn(self, prompt):
+        return self("knowledge", prompt, None, None)
+
     def __call__(self, sid, prompt, previous, checkpoint):
         result = super().__call__(sid, prompt, previous, checkpoint)
         if prompt != "partial":
@@ -31,7 +34,9 @@ class BudgetTests(NamedProfiles):
     def setUp(self):
         super().setUp()
         self.model = MeasuredModel()
-        self.client = self.enterContext(TestClient(app(self.root, self.model)))
+        self.client = self.enterContext(
+            TestClient(app(self.root, self.model, knowledge_funding="local"))
+        )
         self.addCleanup(self.model.resume.set)
         self.parser = argparse.ArgumentParser()
         budgets.add_commands(self.parser.add_subparsers(dest="cmd"))
@@ -138,6 +143,47 @@ class BudgetTests(NamedProfiles):
         (limit,) = self.command("status")["limits"]
         self.assertEqual((limit["measured_tokens"], limit["incomplete"]), (10, 0))
         self.assertEqual(len(self.model.calls), 1)
+
+    def test_guest_chat_and_private_draft_compete_for_one_sponsor_turn(self):
+        self.command("set", "--person", "sam", "--turns", "1")
+        self.model.resume.clear()
+        sid = self.one["id"]
+        self.call("alex", "session_offer", id=sid, epoch="1", person="sam")
+        chat = self.call("sam", "session_take", id=sid, epoch="2")
+        package = self.call(
+            "sam", "kb_propose", title="Schedule", body="Friday", source="Guide", base="0"
+        )
+        ref = {"id": package["id"], "revision": "1"}
+        self.call("sam", "kb_publish", **ref)
+        receipt = self.call("alex", "qa_propose", **ref, question="Which day?", request_key="q")
+        self.call("alex", "qa_send", id=receipt["id"], allow_model=self.model.model)
+        requests = {
+            "session_send": {
+                "id": sid,
+                "epoch": str(chat["epoch"]),
+                "request_key": "a",
+                "prompt": "Hello",
+            },
+            "qa_draft": {"id": receipt["id"], "model": self.model.model, "funding": "local"},
+        }
+        barrier = Barrier(2)
+
+        def start(op):
+            barrier.wait(timeout=5)
+            return self.client.post(
+                "/v1/call",
+                headers={"Authorization": "Bearer " + self.client_keys["sam"]},
+                json={"op": op, "args": requests[op]},
+            ).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = dict(zip(requests, pool.map(start, requests), strict=True))
+        self.assertEqual(sorted(results.values()), [200, 429])
+        self.assertTrue(self.model.started.wait(2))
+        self.assertEqual(len(self.model.calls), 1)
+        (row,) = self.command("report", "--from", "2000-01-01", "--through", "2100-01-01")
+        project = "docs" if results["session_send"] == 200 else "schema"
+        self.assertEqual((row["sponsor"], row["project"], row["running"]), ("sam", project, 1))
 
     def test_partial_and_uncertain_turns_block_token_policy_and_count_toward_turns(self):
         self.submit(self.one, prompt="partial")

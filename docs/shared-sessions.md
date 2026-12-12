@@ -85,6 +85,8 @@ sid=PASTE_SESSION_UUID
 
 **An offer immediately shares the entire transcript**, including future turns, for 24 hours. One guest can have access at a time. Revoke the first guest before inviting another. Mailbox grants, agent keys and OMP mail tokens give no access to shared chat.
 
+On an OIDC host, the guest must have an active identity link for a new or renewed offer. The owner can still revoke an existing grant after the guest is suspended. If the previous grant expires before renewal, the guest must take control again.
+
 In Sam’s pane, find the ID in the list and take the next turn.
 
 ```sh
@@ -115,7 +117,7 @@ Use `session send "$sid" -` to read up to 4,000 characters from stdin and keep t
 
 ## Usage and recovery
 
-`./medina host --state "$state" usage` emits one JSON line per person and model. The counts cover hosted chat only. Each line includes complete, running and uncertain turns. For completed turns, `usage` gives available token subtotals and `reported` counts how many turns supplied each field. A null subtotal means no measurement. `missing_usage` counts completed turns missing any field. OMP can synthesize all-zero counts when a provider omits usage, so the adapter treats an all-zero report as unknown. Provider invoices, subscription seats and personal-key costs require separate reconciliation.
+`./medina host --state "$state" usage` emits one JSON line per person and model. The counts combine hosted chat and [knowledge turns](budgets.md#review-attribution). Each line includes complete, running and uncertain turns. For completed turns, `usage` gives available token subtotals and `reported` counts how many turns supplied each field. A null subtotal means no measurement. `missing_usage` counts completed turns missing any field. OMP can synthesize all-zero counts when a provider omits usage, so the adapter treats an all-zero report as unknown. Provider invoices, subscription seats and personal-key costs require separate reconciliation.
 
 Stop the single host before backing up the registry, Relay workspaces and private OMP directory together. The registry stores visible text, sponsorship and checksums. The OMP directory contains provider configuration and full session files, which can contain additional model metadata. Protect both copies. The host compares the file with both stored checksums before resuming. Checksums detect inconsistent backups but cannot detect a rollback of every store together. Reconcile revoked credentials before bringing a restored host online.
 
@@ -123,4 +125,4 @@ Stop the single host before backing up the registry, Relay workspaces and privat
 
 Use a disposable macOS Tart guest with the guest agent and Python 3.9+ installed. Start it with `--net-host`. Set `MEDINA_TEST_VM` to the running guest name and `MEDINA_TEST_HOST` to the Mac’s IPv4 address on that private bridge. From the checkout run `make proof-vm`. The test binds the HTTPS services to that address on ephemeral ports. It copies the client, scripted browser helper, public certificates and endpoint into a new temporary guest directory. The guest creates Sam’s key and returns its digest. The test removes the guest files on exit.
 
-This runs the two-way mailbox exchange, hosted conversation handoff and [OIDC and usage trial](identity.md). The synthetic browser receives a loopback callback on each workstation. It checks a server restart, stale writers, a second device, revocation, audit and token totals. One operator controls both profiles. A trial with two independent people remains a [release gate](../PRODUCTION.md).
+This runs the two-way mailbox exchange, hosted conversation handoff, [OIDC and usage trial](identity.md) and three [knowledge checks](knowledge.md). The synthetic browser receives a loopback callback on each workstation. Sam's client and a temporary Markdown page live in the guest. Alex's OMP client, the host and the scripted providers stay on the Mac. The trials cover restart, stale writers, revocation, attribution, private answers in both directions, listening and disconnect, paused delivery and withdrawal. One operator controls both profiles. A trial with two independent people remains a [release gate](../PRODUCTION.md).

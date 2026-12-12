@@ -4,7 +4,11 @@
 
 ## Evidence from the MVP
 
-`make proof-knowledge` exercises a synthetic Markdown wiki, HTTPS and OMP on one machine. It checks the five tools offered to the model, a queued consultation across restart, approval before release, a mailbox delegate denial, separate sponsors, withdrawal and a fresh hosted model context. The [independent two-workstation knowledge trial](docs/knowledge.md#verify-with-two-people) remains open. Before using a real wiki, verify the whole station may read each publication and agree who withdraws outdated material. The bridge checks a local checkout on demand. Wiki permission changes do not propagate automatically.
+`make proof-knowledge` exercises a synthetic Markdown wiki, HTTPS and OMP on one machine. It checks the five tools offered to the model, a queued consultation across restart, approval before release, a mailbox delegate denial, separate sponsors, withdrawal and a fresh hosted model context.
+
+`make proof-vm` also passed these checks with Sam's workstation and wiki in a disposable macOS guest. The owners exchanged private questions in both directions. The guest observed Alex's receiver start and disconnect. The trial also checked pausing and resuming private delivery. One operator controlled both accounts. The [independent two-workstation knowledge trial](docs/knowledge.md#verify-with-two-people) remains open.
+
+Before using a real wiki, verify the whole station may read each publication and agree who withdraws outdated material. The bridge checks a local checkout on demand. Wiki permission changes do not propagate automatically.
 
 `make proof-https` uses three synthetic accounts and four credentials on one machine. It exercises restart, revocation, transfer and rejection of the previous writer. `make proof-team` sends mail through Herdr and OMP over HTTPS with a deterministic model. The earlier Mac and VM trial used two enrolled accounts under one operator, verified a boot ID change and checked both messages and an explicit handoff. A trial with independent people remains open.
 

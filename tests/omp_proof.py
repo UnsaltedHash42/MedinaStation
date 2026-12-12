@@ -238,7 +238,6 @@ def perform(
         turn(WRITER, "Station proof: verify " + answered["id"], resume=True)
         assert answered["id"] == queued["id"]
         assert (answered["requester"], answered["reviewer"]) == (WRITER, REVIEWER)
-        assert answered["sender_session"] == queued["sender_session"]
         assert answered["state"] == "answered" and answered["sponsor"] == "sam"
         if hosted:
             assert queued["requested_by"] == "alex" and queued["accepted_by"] is None
@@ -249,14 +248,24 @@ def perform(
             and answered["messages"][1]["sender"] == REVIEWER
             and answered["messages"][1]["reply_to"] == answered["messages"][0]["id"]
         )
-        assert answered["reviewer_session"] == first_reviewer_session
         with closing(sqlite3.connect(state / "station.db")) as registry:
             bound_sessions = {row[0] for row in registry.execute("SELECT id FROM sessions")}
-        assert bound_sessions == {answered["sender_session"], answered["reviewer_session"]}
+            sender, reviewer = registry.execute(
+                "SELECT sender_session,reviewer_session FROM requests WHERE id=?", (answered["id"],)
+            ).fetchone()
+        assert reviewer == first_reviewer_session
+        assert bound_sessions == {sender, reviewer}
         assert len(bound_sessions) == 2
         if hosted:
+            assert all(
+                key not in row
+                for row in (queued, answered)
+                for key in ("sender_session", "reviewer_session")
+            )
             print(f"Verified HTTPS thread {answered['id']} from alex to sam.")
         else:
+            assert answered["sender_session"] == queued["sender_session"] == sender
+            assert answered["reviewer_session"] == reviewer
             print(subprocess.check_output([*cli, "team", "--once"], text=True))
         print(
             "PASS: offline review, duplicate send, resumed OMP sessions, sponsor and linked reply. Scripted model."

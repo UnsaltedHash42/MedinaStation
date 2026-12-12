@@ -10,11 +10,12 @@ import re
 import stat
 import sys
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 MAX_PAGE_BYTES = 1024 * 1024
 PAGE = re.compile(r"pages/(?:[\w-]+/)*[\w-][\w. -]*\.md")
 HEADING = re.compile(r" {0,3}#{1,6}(?:[ \t]+(.*)|$)")
+SETEXT = re.compile(r" {0,3}(?:=+|-+)[ \t]*")
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 
 
@@ -52,6 +53,7 @@ def add_client(sub: argparse._SubParsersAction) -> None:
                 action.add_argument("--confirm", required=True, help="digest from wiki preview")
         else:
             action.add_argument("id", type=UUID)
+            action.add_argument("--revision", type=int, help="require this published revision")
             if name == "export":
                 action.add_argument(
                     "--out",
@@ -90,7 +92,8 @@ def _read_page(root: Path, page: str) -> str:
 
 
 def _section(markdown: str, title: str) -> str:
-    lines = markdown.splitlines()
+    # splitlines also treats control characters as Markdown line boundaries.
+    lines = markdown.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     offset = 0
     if lines and lines[0] == "---":
         try:
@@ -98,15 +101,22 @@ def _section(markdown: str, title: str) -> str:
         except ValueError:
             raise ValueError("Unclosed wiki front matter") from None
     fence = ""
+    in_comment = False
     start = end = None
     for i in range(offset, len(lines)):
         line = lines[i]
         if fence:
             if re.fullmatch(r" {0,3}" + fence + fence[0] + r"*[ \t]*", line):
                 fence = ""
-        elif match := FENCE.match(line):
+            continue
+        if in_comment:
+            in_comment = "-->" not in line or line.rfind("<!--") > line.rfind("-->")
+            continue
+        if match := FENCE.match(line):
             fence = match[1]
-        elif match := HEADING.fullmatch(line):
+            continue
+        in_comment = line.rfind("<!--") > line.rfind("-->")
+        if match := HEADING.fullmatch(line):
             if start is not None and end is None:
                 end = i
             label = re.sub(r"[ \t]+#+[ \t]*$", "", match[1] or "").strip()
@@ -114,6 +124,13 @@ def _section(markdown: str, title: str) -> str:
                 if start is not None:
                     raise ValueError("The section heading must be unique")
                 start = i + 1
+        if start is not None and end is None:
+            if "<!--" in line:
+                raise ValueError("Selected section contains an HTML comment outside fenced code")
+            if i > start and lines[i - 1].strip() and SETEXT.fullmatch(line):
+                raise ValueError(
+                    "Ambiguous section boundary. Use # headings or a blank line before a rule"
+                )
     if fence:
         raise ValueError("Unclosed wiki code fence")
     if start is None:
@@ -160,7 +177,7 @@ def _status(root: Path, package: dict) -> str:
     if not source.startswith("wiki:"):
         return "unlinked"
     page, _, title = source[5:].partition("#")
-    if not title or not re.fullmatch("[0-9a-f]{64}", package.get("source_hash") or ""):
+    if not title or not package.get("source_hash"):
         raise ValueError("Missing wiki section or source digest")
     try:
         section = _section(_read_page(root, page), title)
@@ -176,7 +193,8 @@ def _stage(root: Path, out: Path, package: dict, metadata: dict) -> str:
     if out.is_symlink():
         raise ValueError("Choose a staging directory outside the wiki")
     out = out.resolve(strict=True)
-    if out.is_relative_to(root):
+    # On case-insensitive volumes, two spellings can name the same checkout.
+    if any(folder.samefile(root) for folder in (out, *out.parents)):
         raise ValueError("Choose a staging directory outside the wiki")
     body = package["body"]
     # Indent the proposed Markdown as literal text. Reviewers decide how to merge it.
@@ -190,9 +208,21 @@ def _stage(root: Path, out: Path, package: dict, metadata: dict) -> str:
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
     directory = os.open(out, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
     try:
-        fd = os.open(path.name, flags, 0o600, dir_fd=directory)
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(proposal)
+        # Only expose complete proposals. A concurrent export must never replace the first.
+        pending = f".medina-{uuid4().hex}.tmp"
+        fd = os.open(pending, flags, 0o600, dir_fd=directory)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(proposal)
+            os.link(
+                pending,
+                path.name,
+                src_dir_fd=directory,
+                dst_dir_fd=directory,
+                follow_symlinks=False,
+            )
+        finally:
+            os.unlink(pending, dir_fd=directory)
     finally:
         os.close(directory)
     return str(path)
@@ -212,12 +242,24 @@ def run_client(args: argparse.Namespace, call) -> dict:
             raise ValueError("Proposal changed or unconfirmed. Run wiki preview again")
         return call("kb_propose", args=payload, address=args.address)
 
-    package = call("kb_read", args={"id": str(args.id)}, address=args.address)
+    request = {"id": str(args.id)}
+    if args.revision is not None:
+        if not 1 <= args.revision <= 2**31 - 1:
+            raise ValueError("Expected a positive revision number")
+        request["revision"] = str(args.revision)
+    package = call("kb_read", args=request, address=args.address)
+    if not isinstance(package, dict) or package.get("id") != str(args.id):
+        raise ValueError("Expected a published package revision")
     revision = package.get("revision")
+    source_hash = package.get("source_hash")
+    if source_hash is not None and (
+        not isinstance(source_hash, str) or not re.fullmatch("[0-9a-f]{64}", source_hash)
+    ):
+        raise ValueError("Invalid source hash")
     if (
-        package.get("id") != str(args.id)
-        or type(revision) is not int
+        type(revision) is not int
         or revision < 1
+        or (args.revision is not None and revision != args.revision)
         or package.get("state") != "published"
         or not isinstance(package.get("title"), str)
         or not isinstance(package.get("source"), str)
@@ -230,7 +272,7 @@ def run_client(args: argparse.Namespace, call) -> dict:
         "hash": package["hash"],
         "title": package["title"],
         "source": package["source"],
-        "source_hash": package.get("source_hash"),
+        "source_hash": source_hash,
         "status": _status(root, package),
     }
     if args.wiki_cmd == "export":

@@ -1,14 +1,18 @@
 """Private question lifecycles, authorization, host copies and usage accounting."""
 
+import json
+import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import date
 from threading import Event
+from unittest.mock import patch
 
 from starlette.testclient import TestClient
 from test_accounts import NamedProfiles
 
+import consultations
 import ledger
 from access import disable, revoke
 from hosted import app
@@ -305,6 +309,116 @@ class ConsultationTests(NamedProfiles):
         self.assertEqual(len(self.model.prompts), 1)
         self.call("sam", "qa_decline", id=rid)
         self.assertEqual(self.call("alex", "qa_show", id=rid)["state"], "declined")
+
+    def test_invalid_output_still_counts_provider_usage(self):
+        rid = self.send_question()
+        response = self.model.knowledge_turn("test")
+        response["answer"] = "a" * 4001
+        with patch.object(self.model, "knowledge_turn", return_value=response) as turn:
+            self.call("sam", "qa_draft", id=rid, **MODEL)
+            row = self.wait("sam", rid)
+            self.assertNotIn("draft", row)
+            self.assertEqual(row["turn"]["status"], "complete")
+            self.assertEqual(row["turn"]["output"], "unavailable")
+            self.assertEqual(row["turn"]["usage"]["input"], 4)
+            self.call("sam", "qa_draft", id=rid, **MODEL)
+            self.assertEqual(turn.call_count, 1)
+        (report,) = knowledge_usage(self.station, date.min, date.max)
+        self.assertEqual(report["usage"]["output"], 2)
+        self.assertNotIn("turn", self.call("alex", "qa_show", id=rid))
+        self.call("sam", "qa_answer", id=rid, answer=ANSWER)
+
+    def test_damaged_usage_cannot_prevent_approval_or_leak_fields(self):
+        rid = self.send_question()
+        self.call("sam", "qa_draft", id=rid, **MODEL)
+        row = self.wait("sam", rid)
+        usage = json.dumps({"input": 6, "output": False, "debug": "private"})
+        self.db.execute("UPDATE knowledge_turns SET usage=?", (usage,))
+        view = self.call("sam", "qa_show", id=rid)
+        self.assertEqual(view["turn"]["usage"], {"input": 6})
+        self.db.execute("UPDATE knowledge_turns SET usage='not-json'")
+        released = self.call("sam", "qa_approve", id=rid, hash=row["draft_hash"])
+        self.assertEqual(released["answer"], row["draft"])
+        self.assertEqual(released["turn"]["usage"], {})
+
+    def test_cancel_private_generation_does_not_publish_or_repeat(self):
+        self.call("sam", "copy_enable", **self.ref)
+        rid = self.propose()["id"]
+        self.model.resume.clear()
+        self.call("alex", "qa_resolve", id=rid, **MODEL)
+        self.assertTrue(self.model.started.wait(2))
+        self.call("alex", "qa_cancel", id=rid)
+        self.model.resume.set()
+        row = self.wait("alex", rid)
+        self.assertEqual(row["state"], "cancelled")
+        self.assertNotIn("private_synthesis", row)
+        self.assertEqual(row["turn"]["usage"]["output"], 2)
+        self.call("alex", "qa_resolve", id=rid, **MODEL)
+        self.call("sam", "qa_show", id=rid, expected=403)
+        self.assertEqual(len(self.model.prompts), 1)
+
+    def test_repeat_terminal_decisions_acknowledge_only_identical_results(self):
+        for action, actor, args in [
+            ("qa_cancel", "alex", {}),
+            ("qa_decline", "sam", {}),
+            ("qa_answer", "sam", {"answer": ANSWER}),
+            ("qa_approve", "sam", {}),
+        ]:
+            with self.subTest(action=action):
+                rid = self.send_question(action)
+                if action == "qa_approve":
+                    self.call("sam", "qa_draft", id=rid, **MODEL)
+                    args["hash"] = self.wait("sam", rid)["draft_hash"]
+                result = self.call(actor, action, id=rid, **args)
+                self.assertEqual(self.call(actor, action, id=rid, **args), result)
+                self.call("sam", "qa_approve", id=rid, hash="wrong", expected=400)
+                self.call("sam", "qa_answer", id=rid, answer="different", expected=400)
+                self.assertEqual(
+                    self.db.execute(
+                        "SELECT count(*) FROM events WHERE request_id=? AND action=?", (rid, action)
+                    ).fetchone()[0],
+                    1,
+                )
+
+    def test_agent_retry_cannot_poll_private_state(self):
+        self.client_keys["omp"] = self.call("alex", "open_knowledge")["token"]
+        args = dict(self.ref, question=QUESTION, request_key="repeat")
+        pending = self.call("omp", "qa_propose", **args)
+        self.assertEqual(pending["state"], "proposed")
+        rid = pending["id"]
+        self.call("alex", "qa_send", id=rid)
+        already = self.call("omp", "qa_propose", **args)
+        self.call("sam", "qa_answer", id=rid, answer=ANSWER)
+        self.assertEqual(self.call("omp", "qa_propose", **args), already)
+        self.assertEqual(already, pending)
+
+    def test_list_reads_only_metadata_and_respects_visibility(self):
+        first = self.send_question("first")
+        self.call("sam", "qa_answer", id=first, answer=ANSWER)
+        second = self.send_question("second")
+        self.propose("unsent")
+        self.assertEqual([row["id"] for row in self.call("sam", "qa_list")], [second, first])
+        self.assertEqual(self.call("sam", "qa_list", limit="1", offset="1")[0]["id"], first)
+        agent = self.station.agent(self.reviewer)["id"]
+
+        def authorize(op, table, column, *_):
+            if op == sqlite3.SQLITE_READ and (
+                table == "knowledge_turns" or column in {"question", "answer", "body", "retry_key"}
+            ):
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        self.db.set_authorizer(authorize)
+        try:
+            rows = self.db.execute(consultations._LIST, {"agent": agent, "limit": 100, "offset": 0})
+            self.assertEqual([row["id"] for row in rows], [second, first])
+        finally:
+            self.db.set_authorizer(None)
+        self.call("sam", "kb_withdraw", **self.ref)
+        for row in self.call("sam", "qa_list"):
+            self.assertEqual(row["state"], "unavailable")
+            self.assertNotIn("peer", row)
+            self.assertEqual(row, self.call("sam", "qa_show", id=row["id"]))
 
     def test_suspended_author_removes_access(self):
         rid = self.send_question()

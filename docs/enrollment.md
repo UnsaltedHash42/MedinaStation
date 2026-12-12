@@ -37,5 +37,6 @@ For a standalone Python client, include `enrollment.py` alongside `remote.py` an
 
 - **Expired, cancelled or used** — confirm who received the file before requesting another. Account suspension cancels pending invitations.
 - **Sign-in failed after enrollment** — keep the new profile and retry `./medina remote login`.
-- **Response lost** — keep the profile. Try `./medina remote mine`, signing in if required. The operator can inspect `./medina host --state "$state" identity status` and the enrollment event in the audit log. If needed, run `./medina remote enroll` in the same profile to recover its digest for [manual verification and enrollment](../HOSTING.md#2-enroll-each-workstation).
+- **Profile write failed before sending** — the client removes the files it just created. Fix the storage problem and retry the same invitation while it remains valid.
+- **Response lost or invalid** — keep the profile. Try `./medina remote mine`, signing in if required. The operator can inspect `./medina host --state "$state" identity status` and the enrollment event in the audit log. If needed, run `./medina remote enroll` in the same profile to recover its digest for [manual verification and enrollment](../HOSTING.md#2-enroll-each-workstation).
 - **Wrong or lost device** — revoke the device UUID from the host with `./medina host --state "$state" identity revoke-device DEVICE_UUID`. Cancel any pending invitation for the person as well.

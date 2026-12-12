@@ -62,18 +62,22 @@ revision=1
 
 Both the replacement and the original section hash are part of Sam’s preview. Alex uses `kb review` and `kb draft` to check Sam’s proposal, then publishes the exact new revision if approved. To refresh a citation from an already edited wiki, omit `--replacement` and the input redirect from both commands.
 
-After publication, stage the current revision for the wiki maintainers.
+After publication, use the approved revision number from Alex. Check its status against the latest local checkout, then stage it for the wiki maintainers.
 
 ```sh
 stage=$(mktemp -d)
-./medina remote --as "$agent" wiki export "$package" --out "$stage"
+revision=2
+./medina remote --as "$agent" wiki status "$package" --revision "$revision"
+./medina remote --as "$agent" wiki export "$package" --revision "$revision" --out "$stage"
 ```
 
-Export checks the approved package and its source, then creates a new private Markdown file outside the wiki. It never overwrites an existing file or edits the wiki. A maintainer checks the package ID, revision and hashes, reviews the text and audience, then follows the normal wiki merge, index and search-refresh process. Recheck the package just before merging. Local exports survive subsequent withdrawal, so handle and delete them according to the team's retention rules.
+Both commands reject a newer publication when you specify `--revision`. Omit it to select the latest publication each time. Export checks the source and writes a private file outside the wiki. It links the finished proposal into place without overwriting anything. Use a local staging directory that supports hard links.
+
+A maintainer checks the package ID, revision and hashes, reviews the text and audience, then follows the normal wiki merge, index and search-refresh process. Recheck the pinned revision just before merging. Local exports survive subsequent withdrawal, so handle and delete them according to the team's retention rules.
 
 ## Supported sources
 
 - A regular UTF-8 Markdown file of at most 1 MiB beneath `pages/`. Wiki paths cannot traverse symlinks or use parent directories. The client never scans the wiki or follows links.
-- Select one unique `#` through `######` heading by its exact text. Selection ends before the next heading of any level. Fenced code blocks are preserved. Setext headings and nested Markdown syntax need manual review.
+- Select one unique `#` through `######` heading by its exact text. Selection ends before the next heading of any level. The bridge skips headings inside comments and fenced code, and preserves code blocks. It rejects HTML comments outside fenced code in the selected text and ambiguous underlined headings. Use `#` headings and leave a blank line before horizontal rules. Check nested Markdown manually.
 - A section holds at most 6,000 characters and 12,000 UTF-8 bytes. The SHA-256 digest covers its text with LF line endings and surrounding newlines removed. A heading can use up to 140 characters. The full `wiki:pages/path.md#Heading` citation can use up to 250.
 - Each station should use one agreed wiki checkout layout. The citation is an owner-reviewed source claim. Compare hashes locally to verify it. MedinaStation never fetches from Git, pushes updates or synchronizes wiki permissions.

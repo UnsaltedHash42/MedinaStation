@@ -27,7 +27,9 @@ sequenceDiagram
     H-->>C: Updated conversation
 ```
 
-The link is the exact issuer and `sub` pair. Display names and email addresses play no part. The station also requires the workstation key for each human request. A ticket lasts up to one hour, ending earlier if the ID token expires. A new login replaces the ticket for this device. The host keeps a digest of the ticket. It discards provider tokens after validation. A local OMP mail token expires by the earliest of eight hours, the parent login and the mailbox grant.
+The link is the exact issuer and `sub` pair. Display names and email addresses play no part. The station also requires the workstation key for each human request. A ticket lasts up to one hour, ending earlier if the ID token expires. The host keeps a digest of the ticket. It discards provider tokens after validation.
+
+A successful login, including sign-in for takeover, replaces the ticket and invalidates OMP mail and knowledge tokens on that workstation. Reopen OMP with `open` or `open --knowledge` to obtain a fresh token. Failed sign-ins and sign-ins from another device leave existing tokens unchanged. Tokens expire by the earliest of eight hours, the parent login and any applicable mailbox grant.
 
 A normal login allows an authorized person to read a shared transcript. Each `session take` launches a fresh browser sign-in. A successful check permits a single takeover of that session at that revision from that device within 90 seconds. A competing takeover or control change invalidates the request. An expired or refused request leaves the writer unchanged. A fresh sign-in request does not establish which factors were used. Require and test MFA in the identity provider's own app policy.
 
@@ -68,18 +70,20 @@ python3 remote.py whoami
 python3 remote.py desk --actionable
 ```
 
-To take a session, run `python3 remote.py session take SESSION_ID`. The station requests a fresh sign-in automatically. Use `python3 remote.py logout` to end that device's station login and mail tokens. This does not clear the browser's identity-provider cookies. If the station is offline, the client deletes its local ticket but cannot confirm server logout.
+To take a session, run `python3 remote.py session take SESSION_ID`. The station requests a fresh sign-in automatically. Use `python3 remote.py logout` to end that device's station login and agent tokens. This does not clear the browser's identity-provider cookies. If the station is offline, the client deletes its local ticket but cannot confirm server logout.
 
 ## Respond to access changes
 
-Run these commands on the host. `identity status` shows device UUIDs, linked and suspended accounts, ticket expiry in UTC and mail token counts. It omits the raw credentials and provider subject.
+Run these commands on the host. `identity status` shows device UUIDs, linked and suspended accounts, ticket expiry in UTC and the combined count of mail and knowledge tokens under `active_mail_tokens`. It omits the raw credentials and provider subject.
+
+On an OIDC station, only active, linked accounts can receive new mailbox delegations, review handoffs and session offers. You can still revoke a grant while its recipient is suspended.
 
 | Command after `./medina host --state "$state"` | Effect |
 |---|---|
-| `identity signout sam` | End station logins, pending sign-ins and OMP mail tokens across Sam's devices. Sam may sign in again. |
-| `identity suspend sam` | End those logins and block Sam's next sign-in. This preserves assignments and grants, including grants Sam gave others. |
+| `identity signout sam` | End station logins, pending sign-ins and OMP agent tokens across Sam's devices. Sam may sign in again. |
+| `identity suspend sam` | End those logins, cancel pending workstation invitations and block new enrollment and sign-in. This preserves assignments and grants, including grants Sam gave others. |
 | `identity resume sam` | Allow the same linked subject to sign in again. Prior tickets stay invalid. |
-| `identity revoke-device DEVICE_UUID` | Remove one workstation and its tickets, mail tokens and writer claims. Other workstations stay enrolled. |
+| `identity revoke-device DEVICE_UUID` | Remove one workstation and its tickets, agent tokens and writer claims. Other workstations stay enrolled. |
 | `disable sam` | Permanently offboard the account, including keys and delegated access. Historical attribution remains. |
 
 The station does not poll the provider for changes to app assignments. Use station suspension or offboarding when access must end before login expiry. A submitted model call can still finish under its original sponsor. Use [budget pause](budgets.md) to stop new requests during an incident.

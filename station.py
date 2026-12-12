@@ -24,6 +24,7 @@ class Station:
         self.principal: str | None = None
         self.device: str | None = None
         self.check_access: Callable[[], None] | None = None
+        self.accepts_mail: Callable[[str], bool] | None = None
         self.root = root.resolve()
         if initialize:
             self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -55,7 +56,7 @@ class Station:
         """Upgrade older local and hosted registries under the same writer lock."""
         with self.transaction():
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 5:
+            if version > 6:
                 raise RuntimeError("Registry requires a newer MedinaStation version")
             if version == 0:
                 for column in ("requested_by", "accepted_by", "assigned_to"):
@@ -134,6 +135,11 @@ class Station:
                 knowledge.migrate(self.db)
                 consultations.migrate(self.db)
                 self.db.execute("PRAGMA user_version=5")
+            if version < 6:
+                import receivers
+
+                receivers.migrate(self.db)
+                self.db.execute("PRAGMA user_version=6")
             for table in (
                 "people",
                 "person_keys",
@@ -156,6 +162,8 @@ class Station:
                 "knowledge_copies",
                 "consultations",
                 "knowledge_turns",
+                "question_listeners",
+                "question_pauses",
             ):
                 if not self.db.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
@@ -331,6 +339,8 @@ class Station:
                     raise ValueError("Request key already used for a different request")
                 request_id = row["id"]
             else:
+                if self.accepts_mail and not self.accepts_mail(peer["id"]):
+                    raise PermissionError("Recipient unavailable")
                 request_id = str(uuid4())
                 self.db.execute(
                     """INSERT INTO requests(id,sender,recipient,client_key,sender_session,state,pending_text,requested_by)

@@ -2,13 +2,18 @@
 
 import json
 import os
+import pty
+import select
+import signal
 import subprocess
 import sys
 import time
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from unittest.mock import patch
+from uuid import uuid4
 
 import omp_proof
 from https_proof import REVIEWER, ROOT, HostedProfiles
@@ -19,6 +24,30 @@ OPTIONS = ("--model", MODEL, "--funding", "local")
 
 
 class KnowledgeExchange(HostedProfiles):
+    def test_receiver_directory_and_disconnect(self):
+        self.start_host()
+        self.assertEqual(self.client("sam", "directory", "--listening"), [])
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        listener = subprocess.Popen(
+            [sys.executable, "-B", "remote.py", "consult", "listen"],
+            cwd=ROOT,
+            env=dict(self.env, MEDINA_CLIENT=str(self.root / "alex")),
+            stdout=slave,
+            stderr=slave,
+            stdin=subprocess.DEVNULL,
+        )
+        self.addCleanup(self.stop_host, listener)
+        self.assertTrue(select.select([master], [], [], 10)[0], "Receiver did not start")
+        self.assertIn(b"[LISTENING]", os.read(master, 4096))
+        (agent,) = self.client("sam", "directory", "--find", "alex", "--listening")
+        self.assertEqual(agent["owner"], "alex")
+        self.assertNotIn("device", agent)
+        listener.send_signal(signal.SIGINT)
+        self.assertEqual(listener.wait(timeout=10), 0)
+        self.assertEqual(self.client("sam", "directory", "--listening"), [])
+
     def test_manual_questions_in_both_directions(self):
         self.start_host()
         for owner, peer in (("sam", "alex"), ("alex", "sam")):
@@ -43,6 +72,7 @@ class KnowledgeExchange(HostedProfiles):
             )
             quotes = self.read_stdin(peer, "copy", "ask", package, "1", text="Which day is review?")
             self.assertEqual(quotes["passages"][0]["line"], 2)
+            challenge = "Does that include holidays? " + uuid4().hex
             pending = self.read_stdin(
                 peer,
                 "consult",
@@ -51,33 +81,33 @@ class KnowledgeExchange(HostedProfiles):
                 "1",
                 "--lines",
                 "2",
-                text="Does that include holidays?",
+                text=challenge,
             )
             receipt = pending["id"]
             self.assertEqual(self.client(peer, "consult", "show", receipt)["peer"], owner)
+            self.client(owner, "consult", "pause")
+            self.assertEqual(self.client(peer, "kb", "read", package)["availability"], "paused")
+            self.client(peer, "consult", "send", receipt, denied=403)
+            self.client(owner, "consult", "show", receipt, denied=403)
+            self.client(owner, "consult", "resume")
             self.client(peer, "consult", "send", receipt)
             (item,) = self.client(owner, "desk", "--actionable")["items"]
             self.assertEqual(item["id"], receipt)
-            self.assertEqual(self.client(owner, "consult", "show", receipt)["peer"], peer)
-            answer = "No. Use the next business day."
+            incoming = self.client(owner, "consult", "show", receipt)
+            self.assertEqual((incoming["peer"], incoming["question"]), (peer, challenge))
+            answer = "No. Use the next business day. " + uuid4().hex
             self.read_stdin(owner, "consult", "answer", receipt, text=answer)
             self.assertEqual(self.client(peer, "consult", "show", receipt)["answer"], answer)
             self.client("lee", "consult", "show", receipt, denied=403)
         self.assertEqual(self.run_cli(*self.host, "usage"), "")
 
     def read_stdin(self, person, *args, text):
-        child = subprocess.run(
-            [sys.executable, "-B", "remote.py", *args],
-            input=text,
-            check=False,
-            env=dict(self.env, MEDINA_CLIENT=str(self.root / person)),
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=25,
+        return json.loads(
+            self.run_cli(sys.executable, "-B", "remote.py", *args, profile=person, input_text=text)
         )
-        self.assertEqual(child.returncode, 0, child.stderr)
-        return json.loads(child.stdout)
+
+    def wiki_for_sam(self, root: Path) -> str:
+        return str(root)
 
     def via_omp(self, person, package):
         seen = []
@@ -203,7 +233,13 @@ class KnowledgeExchange(HostedProfiles):
         page.write_text(
             "# Review\nOutside selection\nReview day is Friday.\n# Other\nPrivate marker\n"
         )
-        source = ("pages/tools/example.md", "--section", "Review", "--root", str(wiki))
+        source = (
+            "pages/tools/example.md",
+            "--section",
+            "Review",
+            "--root",
+            self.wiki_for_sam(wiki),
+        )
         preview = self.client("sam", "wiki", "preview", *source)
         proposal = self.client("sam", "wiki", "propose", *source, "--confirm", preview["confirm"])
         package = proposal["id"]

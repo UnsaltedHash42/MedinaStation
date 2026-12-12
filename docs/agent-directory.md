@@ -10,11 +10,11 @@ Open **My Desk → From Vela** to try an incoming request. Approve a private rep
 
 ## What you can do today
 
-Use [published notes and private consultations](knowledge.md) from the CLI, Herdr Desk and OMP. `kb find` shows matching publications and whether each has an enabled copy. The web preview and live receiver presence remain proposals.
+Use [published notes and private consultations](knowledge.md) from the CLI, Herdr Desk and OMP. `kb find` shows matching publications, receiver availability and whether each has an enabled copy. The web Desk remains a preview.
 
-On an enrolled workstation, run `./medina remote directory`. In the [local demo](../README.md#try-it-on-one-machine), run `./medina as alex directory`. OMP has `station_directory`. These list registrations, including agents with no receiver. [Desk](desk.md) shows work waiting for you. Neither view establishes who can answer now.
+On an enrolled workstation, run `./medina remote directory --listening --watch`. In the [local demo](../README.md#try-it-on-one-machine), run `./medina as sam consult listen` and `./medina as alex directory --watch` in separate panes. [Receiver controls](knowledge.md#signal-availability-in-herdr) are opt-in per agent. The mail tool `station_directory` lists eligible addresses and roles. The knowledge tool `station_kb_find` includes receiver availability for published references.
 
-Today, `./medina remote ask schema/sam/reviewer "Which guide covers retest notes?"` starts a review. It leaves OMP histories on their respective machines. Anyone with a current delegation to either mailbox can read earlier exchanges there. The thread response includes session labels. Use it for material suitable for that audience. A [session offer](shared-sessions.md) shares an entire hosted conversation.
+Today, `./medina remote ask schema/sam/reviewer "Which guide covers retest notes?"` starts a review. It leaves OMP histories on their respective machines. Anyone with a current delegation to either mailbox can read earlier exchanges there. The host omits raw session labels from mailbox responses. Use mail for material suitable for that audience. A [session offer](shared-sessions.md) shares an entire hosted conversation.
 
 Everything below describes the proposed experience.
 

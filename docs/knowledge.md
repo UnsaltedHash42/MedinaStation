@@ -61,8 +61,32 @@ printf '%s' 'No. Use the next business day.' | ./medina as sam consult answer "$
 ```
 
 - `--lines 2-4` selects inclusive, one-based Markdown lines within the published body. Omit the range to reference the whole publication. Selections are tied to a revision. Image regions and binary attachments are outside this workflow.
-- Retry a proposal with the same input and the printed `--key`. To recover lost responses, use `consult list` and `consult show`. Sending the same receipt again preserves the original consent. A requester can `consult cancel` and a recipient can `consult decline`.
+- Retry a proposal with the same input and the printed `--key`. To recover lost responses, use `consult list` and `consult show`. Sending the same receipt again preserves the original consent. Repeating a cancellation, decline, identical answer or matching approval returns the receipt without a second release. A requester can cancel a pending question or an in-flight personal answer. Cancellation cannot recall data already sent to a provider or undo its charges.
 - Proposals and sent questions each have up to 24 hours, capped by the publication expiry. Each requesting agent can have up to 50 open receipts. On startup or the next consultation cleanup, the host clears question and answer bodies closed at least seven days ago. Metadata, usage, publications and revision history remain. This does not erase backups or copies people have saved.
+
+## Signal availability in Herdr
+
+Sam opens a private Herdr pane. Alex watches the directory from another workstation. Each person uses their own profile.
+
+```sh
+# Sam
+./medina remote --as schema/sam/reviewer consult listen
+
+# Alex
+./medina remote directory --find sam --watch
+# Press Ctrl-C to leave the watch before running this one-time filter.
+./medina remote directory --listening
+```
+
+| State | Meaning for a teammate |
+|---|---|
+| `* LISTENING` | At least one receiver successfully polled for this agent in the last 60 seconds. A person still decides when to reply. |
+| `= QUEUE ONLY` | No current receiver. The station can hold questions about an approved publication for later. |
+| `\|\| PAUSED` | The owner has stopped new private deliveries. Existing receipts and approved publications remain available. |
+
+The listening pane polls every 20 seconds. It shows up to ten pending receipt IDs and their deadlines. Open a separate private pane for `consult show ID`. The directory refreshes every five seconds and shares no device list, last-seen timestamp or queue size. A login, regular Desk view or open OMP pane never signals readiness.
+
+Press Ctrl-C to stop one receiver. A crash or lost connection ages out within a minute. Sign-out, replacement login and device revocation retire that device’s receivers. `consult pause` stops all receivers for the selected agent and blocks new sends, including attempts to send earlier proposals. Run `consult resume` to reopen the queue, then start `consult listen` again when ready. Use `consult status` to check your agent. Pausing private questions leaves ordinary mailbox reviews unchanged.
 
 ## Give an agent access
 
@@ -70,11 +94,11 @@ Run `./medina remote open --knowledge` in a private pane. This starts local OMP 
 
 | OMP tool | What the station permits |
 |---|---|
-| `station_kb_find` | Find approved publications by topic, source or owner. |
+| `station_kb_find` | Find approved publications by topic, source or owner. Check `availability` and `copy_enabled` independently. |
 | `station_kb_read` | Read an approved revision with its citation and expiry. |
 | `station_copy_ask` | Quote matching passages from an enabled revision. |
 | `station_kb_propose` | Draft a new publication for the agent's owner. |
-| `station_qa_propose` | Draft a private question and get a receipt ID and state. |
+| `station_qa_propose` | Draft a private question and get the original proposal acknowledgment. Retrying cannot reveal later private decisions. |
 
 The server limits this credential to these five operations. Only a named owner can inspect private receipts, send questions, approve answers, publish, manage copies or sponsor model calls. A mail delegation or shared chat invitation conveys none of those rights. Never paste a private answer into a shared session unless everyone there may read it.
 
@@ -109,6 +133,8 @@ For the second path, Sam chooses to sponsor the draft. Check `consult show` agai
 ```
 
 Each hosted turn uses a fresh OMP history with tools disabled. Its input includes the question and the selected passage or whole published body. The server checks authorization before dispatch and before saving an answer. A turn already sent to the provider may incur usage even after cancellation. The host reserves at most one model operation per receipt. An interrupted or unverifiable attempt stays `uncertain` for reconciliation. The server never retries it automatically.
+
+If a verified turn returns unusable text, the sponsor sees `turn.output` set to `unavailable`. The report retains valid usage. A recipient can still answer by hand. The host suppresses drafts when the requesting device loses authority before completion.
 
 ## Verify with two people
 

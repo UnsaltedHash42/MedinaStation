@@ -12,9 +12,11 @@ from uuid import uuid4
 
 import consultations
 import identity
+import knowledge
 from access import authorized, checked_handle
 from budgets import check_dispatch
 from station import Station, string
+from usage import measured_counts
 
 
 class Runner(Protocol):
@@ -90,9 +92,8 @@ def _snapshot(s: Station, device: str, sid: str) -> dict:
            FROM shared_turns WHERE session_id=? ORDER BY rowid""",
         (sid,),
     )
-    item["turns"] = [
-        dict(row, usage=json.loads(row["usage"]) if row["usage"] else None) for row in turns
-    ]
+    # Bad metering data must never block a guest revocation or expose provider metadata.
+    item["turns"] = [dict(row, usage=measured_counts(row["usage"]) or None) for row in turns]
     return item
 
 
@@ -106,21 +107,18 @@ def _change_control(s: Station, device: str, item: dict, op: str, args: dict) ->
             raise PermissionError("Only the owner can manage sharing")
         subject = checked_handle(args["person"])
         if op == "session_offer":
-            if (
-                subject == s.principal
-                or not s.db.execute(
-                    "SELECT 1 FROM people WHERE handle=? AND disabled=0", (subject,)
-                ).fetchone()
-            ):
+            if subject == s.principal or not knowledge.active(s, subject):
                 raise ValueError("Choose another active account")
             if guest and guest != subject:
                 raise SessionConflict("Revoke the current guest before inviting another")
-            # An expired invitation must never silently reactivate its former writer.
+            # A grant can expire while we load a long transcript. Check the old
+            # deadline at renewal so the new offer cannot revive a stale writer.
             s.db.execute(
                 """UPDATE shared_sessions SET guest=?, expires_at=datetime('now','+24 hours'),
-                   offered=1,controller_device=CASE WHEN ? THEN controller_device END,
+                   offered=1,controller_device=CASE
+                       WHEN ? OR (guest=? AND expires_at>CURRENT_TIMESTAMP) THEN controller_device END,
                    epoch=epoch+1 WHERE id=?""",
-                (subject, item["controller"] is not None, sid),
+                (subject, item["controller"] == item["owner"], subject, sid),
             )
         else:
             if subject != guest:

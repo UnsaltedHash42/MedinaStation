@@ -25,6 +25,7 @@ import enrollment
 import identity
 import knowledge
 import ledger
+import receivers
 from access import (
     UnknownCredential,
     authenticate,
@@ -100,6 +101,14 @@ def dispatch(
         with s.db:
             s.db.execute("BEGIN")
             identity.enforce(s, digest, ticket, workload)
+            if (
+                op == "directory"
+                and not workload
+                and address is None
+                and s.db.execute("SELECT 1 FROM person_keys WHERE digest=?", (digest,)).fetchone()
+            ):
+                identity.named(s, digest)
+                return 200, receivers.directory(s, args, named=True)
             if op == "mine":
                 key = s.db.execute(
                     "SELECT person FROM person_keys WHERE digest=?", (digest,)
@@ -118,6 +127,18 @@ def dispatch(
                 raise PermissionError("Access changed during the request")
 
         s.check_access = check_access
+        s.accepts_mail = lambda agent: receivers.accepts_mail(s, agent)
+
+        def mail_result(result):
+            # A long Relay read must not outlive the caller's device or delegation.
+            with s.db:
+                s.db.execute("BEGIN")
+                check_access()
+            for row in result if isinstance(result, list) else [result]:
+                row.pop("sender_session", None)
+                row.pop("reviewer_session", None)
+            return result
+
         if op == "open_knowledge":
             return 200, issue_mail_token(s, actor, device, knowledge=True)
         if op in knowledge.OPERATIONS or op in consultations.OPERATIONS:
@@ -131,7 +152,7 @@ def dispatch(
         if op == "open_omp":
             return 200, issue_mail_token(s, actor, device)
         if op == "board":
-            return 200, {"actor": actor, "requests": s.reviews(address)}
+            return 200, {"actor": actor, "requests": mail_result(s.reviews(address))}
         if op in ("delegate", "undelegate", "delegates"):
             return 200, delegation(s, actor, op, args)
         if op not in ("directory", "inbox", "thread", "request", "accept", "reply", "handoff"):
@@ -146,9 +167,15 @@ def dispatch(
         if "/" in raw_session or not raw_session.isprintable():
             raise ValueError("Invalid client session label")
         session = prefix + raw_session
+        if op == "directory":
+            s.bind(actor["id"], session)
+            with s.transaction():
+                return 200, receivers.directory(
+                    s, args, named=not workload and actor["access"] == "owner"
+                )
         if op == "handoff":
-            return 200, handoff(s, actor, session, args)
-        return 200, tool(s, address, session, op, args)
+            return 200, mail_result(handoff(s, actor, session, args))
+        return 200, mail_result(tool(s, address, session, op, args))
 
 
 def app(

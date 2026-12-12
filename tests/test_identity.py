@@ -87,6 +87,28 @@ class IdentityTests(NamedProfiles):
         self.request("mail", "inbox", 401)
         self.request("alex", "whoami", 401)
 
+    def test_live_receivers_end_on_login_change_or_suspension(self):
+        self.enable()
+        self.login("alex")
+        self.login("sam")
+        watcher = self.request("sam", "qa_listen")
+        self.assertEqual(len(self.request("alex", "directory", listening="1")), 1)
+        self.login("sam")
+        self.request("sam", "qa_listen", 403, listener=watcher["listener"])
+        self.assertEqual(self.request("alex", "directory", listening="1"), [])
+        self.request("sam", "qa_listen")
+        self.request("sam", "logout")
+        self.assertEqual(self.request("alex", "directory", listening="1"), [])
+        self.login("sam")
+        self.request("sam", "qa_listen")
+        self.admin("suspend", "sam")
+        self.assertEqual(self.request("alex", "directory", q="sam"), [])
+        self.request("alex", "request", 403, to=self.reviewer, request_key="new", question="Hi")
+        self.admin("resume", "sam")
+        self.assertEqual(
+            self.request("alex", "directory", q="sam")[0]["availability"], "queue_only"
+        )
+
     def test_knowledge_session_is_bound_to_the_parent_login(self):
         self.enable()
         self.request("alex", "open_knowledge", 401)
@@ -100,6 +122,50 @@ class IdentityTests(NamedProfiles):
         self.request("agent", "kb_find", 401)
         self.client_keys["new"] = self.request("alex", "open_knowledge")["token"]
         self.assertEqual(self.request("new", "kb_find"), [])
+
+    def test_successful_reauthentication_retires_only_that_devices_agent_tokens(self):
+        self.enroll("tablet", "alex")
+        self.enable()
+        self.login("alex")
+        self.login("tablet")
+        self.client_keys["mail"] = self.request("alex", "open_omp")["token"]
+        self.client_keys["kb"] = self.request("alex", "open_knowledge")["token"]
+        self.client_keys["other"] = self.request("tablet", "open_knowledge")["token"]
+        nonce = self.request("alex", "login_begin")["nonce"]
+        with patch("identity._claims", side_effect=ValueError):
+            self.request("alex", "login_finish", 401, nonce=nonce)
+        self.request("mail", "inbox")
+        self.request("kb", "kb_find")
+        self.login("alex")
+        self.request("mail", "inbox", 401)
+        self.request("kb", "kb_find", 401)
+        self.request("other", "kb_find")
+        self.client_keys["fresh"] = self.request("alex", "open_omp")["token"]
+        self.request("fresh", "inbox")
+
+    def test_suspend_blocks_new_grants_enrollment_and_handoff_until_resume(self):
+        self.enable()
+        self.login("sam")
+        self.login("alex")
+        review = self.request(
+            "alex", "request", to=self.reviewer, request_key="test", question="What changed?"
+        )
+        self.request("sam", "accept", id=review["id"])
+        self.request("sam", "delegate", person="alex")
+        session = self.request("sam", "session_new", title="Test")
+        self.admin("suspend", "alex")
+        for inactive in ("lee", "alex"):
+            self.request("sam", "delegate", 400, person=inactive)
+            self.request("sam", "session_offer", 400, id=session["id"], epoch="1", person=inactive)
+        with self.assertRaisesRegex(ValueError, "suspended"):
+            self.enroll("tablet", "alex")
+        transfer = {"person": "alex", "request_key": "test", "id": review["id"]}
+        self.request("sam", "handoff", 403, **transfer)
+        self.admin("resume", "alex")
+        self.assertEqual(self.request("sam", "handoff", **transfer)["assigned_to"], "alex")
+        self.request("sam", "session_offer", id=session["id"], epoch="1", person="alex")
+        self.enroll("tablet", "alex")
+        self.request("tablet", "whoami", 401)
 
     def test_startup_refuses_key_only_registry_and_stale_restore(self):
         with self.assertRaisesRegex(RuntimeError, "requires OIDC"):

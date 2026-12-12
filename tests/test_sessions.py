@@ -139,6 +139,53 @@ class SharedTests(NamedProfiles):
         self.do("alex", "take", taken)
         self.submit("alex", offered, expected=409)
 
+    def test_reoffer_crossing_expiry_requires_another_takeover(self):
+        offered = self.do("alex", "offer", person="sam")
+        active = self.do("sam", "take", offered)
+        active = self.do("alex", "offer", active, person="sam")
+        self.assertEqual(active["controller"], "sam")
+
+        def expire_while_checking_recipient(station, _person):
+            station.db.execute("UPDATE shared_sessions SET expires_at=CURRENT_TIMESTAMP")
+            return True
+
+        with patch("shared_sessions.knowledge.active", expire_while_checking_recipient):
+            renewed = self.do("alex", "offer", active, person="sam")
+        self.assertIsNone(renewed["controller"])
+        self.submit("sam", renewed, expected=403)
+        self.assertTrue(self.do("sam", "take", renewed)["is_controller"])
+
+    def test_guest_expiring_during_admission_does_not_start_a_turn(self):
+        offered = self.do("alex", "offer", person="sam")
+        active = self.do("sam", "take", offered)
+
+        def expire_while_checking_budget(station, _address):
+            station.db.execute("UPDATE shared_sessions SET expires_at=CURRENT_TIMESTAMP")
+            return station.db.execute("SELECT CURRENT_TIMESTAMP").fetchone()[0]
+
+        with patch("shared_sessions.check_dispatch", expire_while_checking_budget):
+            self.submit("sam", active, expected=403)
+        self.assertEqual(self.do("alex", "show")["turns"], [])
+        self.assertEqual(self.model.calls, [])
+
+    def test_damaged_usage_does_not_prevent_owner_revocation(self):
+        self.submit()
+        offered = self.do("alex", "offer", self.finished(), person="sam")
+        self.station.db.execute("UPDATE shared_turns SET usage='not a JSON receipt'")
+        self.do("alex", "revoke", offered, person="sam")
+        self.do("sam", "show", expected=403)
+        (turn,) = self.do("alex", "show")["turns"]
+        self.assertEqual(turn["answer"], "Received")
+        self.assertIsNone(turn["usage"])
+
+    def test_guest_sees_only_valid_token_counts(self):
+        self.submit()
+        self.do("alex", "offer", self.finished(), person="sam")
+        usage = {"input": 8, "output": 0, "cacheRead": -5, "cacheWrite": True, "debug": "private"}
+        self.station.db.execute("UPDATE shared_turns SET usage=?", (json.dumps(usage),))
+        (turn,) = self.do("sam", "show")["turns"]
+        self.assertEqual(turn["usage"], {"input": 8, "output": 0})
+
     def test_in_flight_revoke_preserves_sponsor_and_deduplicates(self):
         self.model.resume.clear()
         offer = self.do("alex", "offer", person="sam")

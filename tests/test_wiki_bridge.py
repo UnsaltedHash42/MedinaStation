@@ -117,6 +117,12 @@ class WikiTests(unittest.TestCase):
             MARKDOWN + "## Review\nDuplicate",
             "## Review\n~~~\n",
             "## Review\n## Skip\nSecret",
+            "## Review\nPublic\n\nPrivate\n=======\nSensitive",
+            "## Review\nPublic\n\nPrivate\n---\nSensitive",
+            "<!--\n## Review\nSensitive\n-->\n## Next",
+            "## Review\nPublic\n<!--\n## Scratch\nPrivate\n-->",
+            "## Review\nPublic <!-- private editor note -->",
+            "## Review\nSome text\x1cnext line",
             "## Review\n" + "A" * 6001,
             "## Review\n" + "試" * 4100,
             "## Review\ntext\x1b[2J",
@@ -125,6 +131,50 @@ class WikiTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.client("preview")
         self.call.assert_not_called()
+
+    def test_boundaries_ignore_comments_and_code_and_preserve_line_breaks(self):
+        markdown = (
+            "<!--\n## Review\nPrivate\n-->\n## Review\nPublic\n\n---\n"
+            "~~~\n<!--\nTitle\n===\n## Example\n~~~\n## Next\nPrivate"
+        )
+        self.page.write_bytes(markdown.replace("\n", "\r\n").encode())
+        self.assertEqual(
+            self.client("preview")["proposal"]["body"],
+            "Public\n\n---\n~~~\n<!--\nTitle\n===\n## Example\n~~~",
+        )
+
+    def test_pin_reviewed_revision_before_export(self):
+        self.package()
+        with self.assertRaisesRegex(ValueError, "revision"):
+            self.client("export", "--revision", "0", "--out", str(self.staging))
+        self.call.assert_not_called()
+        self.assertEqual(self.client("status", "--revision", "2")["revision"], 2)
+        self.call.assert_called_once_with(
+            "kb_read", args={"id": self.id, "revision": "2"}, address=AGENT
+        )
+        with self.assertRaisesRegex(ValueError, "revision"):
+            self.client("export", "--revision", "1", "--out", str(self.staging))
+        self.assertFalse(list(self.staging.glob("medina-*.md")))
+
+    def test_interrupted_export_never_leaves_a_partial_proposal(self):
+        self.package()
+        before = set(self.staging.iterdir())
+        fdopen = os.fdopen
+
+        def fail_write(fd, mode, **kwargs):
+            if mode == "w":
+                os.close(fd)
+                raise OSError("Write unavailable")
+            return fdopen(fd, mode, **kwargs)
+
+        with (
+            patch("wiki_bridge.os.fdopen", side_effect=fail_write),
+            self.assertRaisesRegex(OSError, "Write unavailable"),
+        ):
+            self.client("export", "--out", str(self.staging))
+        self.assertEqual(set(self.staging.iterdir()), before)
+        result = self.client("export", "--out", str(self.staging))
+        self.assertEqual(set(self.staging.iterdir()) - before, {Path(result["path"])})
 
     def test_check_drift_and_block_stale_exports(self):
         package = self.package()
@@ -150,7 +200,11 @@ class WikiTests(unittest.TestCase):
         package["state"] = "published"
         shortcut = self.staging / "shortcut"
         shortcut.symlink_to(self.wiki)
-        for path in (self.wiki, self.page.parent, shortcut):
+        targets = [self.wiki, self.page.parent, shortcut]
+        other_spelling = self.staging / "WIKI" / "pages"
+        if other_spelling.exists() and other_spelling.samefile(self.wiki / "pages"):
+            targets.append(other_spelling)
+        for path in targets:
             with self.assertRaises(ValueError):
                 self.client("export", "--out", str(path))
         result = self.client("export", "--out", str(self.staging))
@@ -169,6 +223,11 @@ class WikiTests(unittest.TestCase):
 
     def test_server_metadata_cannot_escape_local_wiki_or_change_approved_text(self):
         package = self.package()
+        for invalid in (None, [], dict(package, source_hash={"invalid": 1})):
+            self.call.return_value = invalid
+            with self.assertRaises(ValueError):
+                self.client("status")
+        self.call.return_value = package
         package["source"] = "wiki:pages/../file.md#Review"
         with self.assertRaises(ValueError):
             self.client("status")
@@ -208,7 +267,7 @@ class WikiExchange(NamedProfiles):
         self.call("sam", "kb_publish", id=package_id, revision="2", expected=403)
         self.assertEqual(self.wiki("sam", "status", package_id)["revision"], 1)
         self.call("alex", "kb_publish", id=package_id, revision="2")
-        result = self.wiki("sam", "export", package_id, "--out", str(self.root))
+        result = self.wiki("sam", "export", package_id, "--revision", "2", "--out", str(self.root))
         self.assertEqual(result["revision"], 2)
         self.assertIn("Add a date.", Path(result["path"]).read_text())
         self.assertEqual(page.read_text(), MARKDOWN)

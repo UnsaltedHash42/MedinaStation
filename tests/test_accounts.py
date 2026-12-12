@@ -112,6 +112,10 @@ class AccountTests(NamedProfiles):
         self.enroll("sam-second", "sam")
         req = self.send()
         approved = self.call("sam", "accept", id=req)
+        self.assertNotIn("reviewer_session", approved)
+        actual_session = self.station.db.execute(
+            "SELECT reviewer_session FROM requests WHERE id=?", (req,)
+        ).fetchone()[0]
         self.call("sam-second", "reply", id=req, answer="other device", expected=400)
         self.client_keys["old"] = secrets.token_hex(32)
         grant(self.root, self.reviewer, self.digest("old"))
@@ -119,7 +123,7 @@ class AccountTests(NamedProfiles):
         self.call(
             "old",
             "reply",
-            session=approved["reviewer_session"].split("/", 1)[1],
+            session=actual_session.split("/", 1)[1],
             id=req,
             answer="incorrect",
             expected=400,
@@ -134,10 +138,30 @@ class AccountTests(NamedProfiles):
         with self.assertRaisesRegex(ValueError, "disabled"):
             self.enroll("third", "sam")
 
+    def test_access_checked_after_mailbox_read(self):
+        req = self.send()
+        self.call("sam", "delegate", person="lee")
+        original = Station.reviews
+
+        def read_then_revoke(station, *args, **kwargs):
+            messages = original(station, *args, **kwargs)
+            admin = Station(self.root, initialize=False)
+            with closing(admin.db):
+                revoke(admin, self.digest("lee"))
+            return messages
+
+        for endpoint in ("thread", "inbox", "board"):
+            result = self.call("lee", endpoint, address=self.reviewer, id=req)
+            self.assertNotIn("sender_session", str(result))
+            self.assertNotIn("reviewer_session", str(result))
+        with patch.object(Station, "reviews", read_then_revoke):
+            self.call("lee", "board", address=self.reviewer, expected=401)
+
     def test_agent_selection_is_explicit_for_multiple_owned_agents(self):
         other = "design/sam/scribe"
         self.station.register(other, "Scribe")
         self.assertEqual(len(self.call("sam", "mine")), 2)
+        self.assertEqual(len(self.call("sam", "directory", q="/sam/")), 2)
         self.call("sam", "whoami", expected=400)
         self.assertEqual(self.call("sam", "whoami", address=other)["role"], "Scribe")
         self.call("sam", "delegate", address=other, person="lee")
@@ -152,6 +176,8 @@ class AccountTests(NamedProfiles):
         with closing(sqlite3.connect(self.root / "station.db")) as db:
             db.execute("DROP INDEX requests_recipient")
             for table in (
+                "question_listeners",
+                "question_pauses",
                 "knowledge_turns",
                 "consultations",
                 "knowledge_copies",

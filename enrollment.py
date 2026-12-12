@@ -12,12 +12,12 @@ import sqlite3
 import ssl
 import stat
 import time
-from contextlib import closing
+from contextlib import ExitStack, closing
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 if TYPE_CHECKING:
     from station import Station
@@ -77,8 +77,15 @@ def _validate(bundle: dict) -> ssl.SSLContext:
 
 
 def _private_file(path: Path, data: str) -> None:
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
-        out.write(data)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def add_commands(sub: argparse._SubParsersAction) -> None:
@@ -209,15 +216,20 @@ def connect(home: Path, invitation: Path) -> dict:
     )
     with closing(HTTPSConnection(url.hostname, url.port, context=context, timeout=15)) as conn:
         conn.connect()
-        # Reserve this directory exclusively and persist the only key before a possible lost reply.
-        home.mkdir(mode=0o700, parents=True)
         files = {
             "endpoint": bundle["endpoint"],
             "server.crt": bundle["certificate"],
             "client.key": key,
         }
-        for name, value in files.items():
-            _private_file(home / name, value)
+        # Before sending we can roll back. After sending the host may have registered this key.
+        with ExitStack() as staging:
+            home.mkdir(mode=0o700, parents=True)
+            staging.callback(home.rmdir)
+            for name, value in files.items():
+                path = home / name
+                _private_file(path, value)
+                staging.callback(path.unlink, missing_ok=True)
+            cleanup = staging.pop_all()
         try:
             conn.request(
                 "POST",
@@ -227,20 +239,21 @@ def connect(home: Path, invitation: Path) -> dict:
             )
             response = conn.getresponse()
             if response.status in (400, 401, 403):
-                for name in files:
-                    (home / name).unlink()
-                home.rmdir()
+                cleanup.close()
                 raise PermissionError(
                     f"Enrollment denied ({response.status}). Check the invitation."
                 )
             if response.status != 200:
                 raise ValueError
-            result = json.loads(response.read(2048))
+            raw = response.read(2049)
+            if len(raw) > 2048:
+                raise ValueError
+            result = json.loads(raw)
             if (
                 not isinstance(result, dict)
                 or result.get("person") != bundle["person"]
                 or not isinstance(result.get("device"), str)
-                or not re.fullmatch("[0-9a-f-]{36}", result["device"])
+                or str(UUID(result["device"])) != result["device"]
                 or type(result.get("login_required")) is not bool
             ):
                 raise ValueError

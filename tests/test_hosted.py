@@ -83,7 +83,13 @@ class HostedTest(unittest.TestCase):
         self.assertEqual(self.call(1, "thread", {"id": []}).status_code, 400)
         self.assertEqual(self.call(0, "accept", ref).status_code, 400)
         accepted = self.call(1, "accept", ref).json()
-        self.assertNotEqual(accepted["sender_session"], accepted["reviewer_session"])
+        self.assertNotIn("sender_session", accepted)
+        self.assertNotIn("reviewer_session", accepted)
+        with closing(sqlite3.connect(self.root / "station.db")) as db:
+            sender, reviewer = db.execute(
+                "SELECT sender_session,reviewer_session FROM requests WHERE id=?", (ref["id"],)
+            ).fetchone()
+        self.assertNotEqual(sender, reviewer)
         self.assertEqual(accepted["sponsor"], "sam")
         self.assertEqual(self.call(1, "reply", dict(ref, answer="field_id, v3")).status_code, 200)
         self.assertEqual(self.call(0, "thread", ref).json()["state"], "answered")

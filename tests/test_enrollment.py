@@ -206,6 +206,37 @@ class EnrollmentTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(row["person"], "alex")
 
+    def test_local_write_failure_leaves_invitation_retryable(self):
+        self.issue()
+        home = self.root / "device"
+        with patch("enrollment.HTTPSConnection") as client:
+            conn = client.return_value
+            with (
+                patch("enrollment.os.fsync", side_effect=[None, None, OSError("write failed")]),
+                self.assertRaisesRegex(OSError, "write failed"),
+            ):
+                enrollment.connect(home, self.root / "join")
+            conn.request.assert_not_called()
+            self.assertFalse(home.exists())
+            response = conn.getresponse.return_value
+            response.status = 401
+            with self.assertRaisesRegex(PermissionError, "denied"):
+                enrollment.connect(home, self.root / "join")
+            self.assertFalse(home.exists())
+
+    def test_invalid_confirmation_keeps_the_workstation_key(self):
+        self.issue()
+        home = self.root / "device"
+        with patch("enrollment.HTTPSConnection") as client:
+            response = client.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(
+                {"person": "alex", "device": "-" * 36, "login_required": False}
+            ).encode()
+            with self.assertRaisesRegex(ValueError, "outcome unknown"):
+                enrollment.connect(home, self.root / "join")
+        self.assertTrue((home / "client.key").is_file())
+
 
 @unittest.skipUnless(shutil.which("openssl"), "Loopback TLS proof needs openssl")
 class EnrollmentCLI(HostedProfiles):

@@ -264,6 +264,8 @@ def login(s: Station, digest: str, op: str, args: dict) -> dict:
             ).rowcount
         ):
             raise UnknownCredential("Sign-in expired or revoked")
+        # Agent tokens belong to the previous login, even when this login is a takeover.
+        s.db.execute("DELETE FROM mail_tokens WHERE device=?", (s.device,))
         ticket = secrets.token_hex(32)
         s.db.execute(
             "INSERT OR REPLACE INTO login_tokens VALUES(?,?,?,?,?,unixepoch()+?)",
