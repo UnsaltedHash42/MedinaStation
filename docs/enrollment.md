@@ -67,6 +67,8 @@ Only the newest pending invitation for a person works. Give it directly to that 
 | What happened | What to do |
 |---|---|
 | Profile already exists | Choose a new `MEDINA_CLIENT` directory. Keep the old profile. |
+| Client rejects a key file | Check that `client.key` and any `login.key` are regular files owned by you, with mode `600`. Symlinks are refused. If anyone else could read a key, have the operator revoke the device and enroll again. |
+| Workstation command refused inside OMP | Use a separate private terminal to connect, enroll, log in or log out. Reopen the agent session if its credential expired. |
 | Invitation expired, cancelled or used | Check with the operator who received it. Request a replacement for this device if needed. |
 | File write failed before sending | The client removes the files it created. Fix the local issue and retry while the invitation is valid. |
 | Enrollment succeeded but sign-in failed | Keep the profile and retry `./medina remote login`. |

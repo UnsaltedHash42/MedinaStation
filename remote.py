@@ -10,9 +10,11 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import ssl
+import stat
 import sys
 import threading
 import time
@@ -52,26 +54,50 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _connection() -> tuple[str, ssl.SSLContext, dict]:
+def _read_key(path: Path) -> str:
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as source:
+        info = os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError(f"Use a private {path.name} file owned by you with mode 600")
+        # A 64-byte key, optional CRLF and one byte to detect trailing data.
+        data = source.read(67)
+    if not re.fullmatch(rb"[a-f0-9]{64}(?:\r?\n)?", data):
+        raise ValueError(f"Invalid {path.name}")
+    return data.strip().decode("ascii")
+
+
+def _connection(*, include_login: bool = True) -> tuple[str, ssl.SSLContext, dict]:
     home = Path(os.environ.get("MEDINA_CLIENT", Path.home() / ".medinastation"))
     endpoint = (home / "endpoint").read_text().strip()
     if not endpoint.startswith("https://"):
         raise ValueError("An HTTPS endpoint is required")
-    token = os.environ.get("MEDINA_KNOWLEDGE_TOKEN") or os.environ.get("MEDINA_MAIL_TOKEN")
-    if not token:
-        token = (home / "client.key").read_text().strip()
-    context = ssl.create_default_context(cafile=str(home / "server.crt"))
+    # An empty or malformed agent credential must never select the workstation key.
+    knowledge = os.environ.get("MEDINA_KNOWLEDGE_TOKEN")
+    mail = os.environ.get("MEDINA_MAIL_TOKEN")
+    if knowledge is not None:
+        if mail is not None or not re.fullmatch("kb_[a-f0-9]{64}", knowledge):
+            raise ValueError("Invalid knowledge credential. Reopen OMP.")
+        token = knowledge
+    elif mail is not None:
+        if not re.fullmatch("mail_[a-f0-9]{64}", mail):
+            raise ValueError("Invalid mail credential. Reopen OMP.")
+        token = mail
+    else:
+        token = _read_key(home / "client.key")
     headers = {"Authorization": "Bearer " + token}
     login_key = home / "login.key"
-    if not token.startswith(("mail_", "kb_")) and login_key.is_file():
-        headers["X-Medina-Login"] = login_key.read_text().strip()
+    if include_login and knowledge is None and mail is None and login_key.exists():
+        headers["X-Medina-Login"] = _read_key(login_key)
+    context = ssl.create_default_context(cafile=str(home / "server.crt"))
     return endpoint.rstrip("/"), context, headers
 
 
 def call(
     op: str, session: str | None = None, args: dict | None = None, address: str | None = None
 ) -> dict | list:
-    endpoint, context, headers = _connection()
+    endpoint, context, headers = _connection(
+        include_login=op not in ("login_begin", "login_finish", "logout")
+    )
     payload = {"op": op, "session": session, "args": args or {}}
     if address is not None:
         payload["address"] = address
@@ -535,7 +561,7 @@ def parse_args() -> argparse.Namespace:
         action="store_const",
         const="1",
         default=argparse.SUPPRESS,
-        help="only agents actively polling for private questions",
+        help="only agents with an active private question receiver",
     )
     directory.add_argument("--watch", action="store_true", help="refresh every five seconds")
     command("inbox", "list requests waiting for a response")
@@ -561,13 +587,13 @@ def parse_args() -> argparse.Namespace:
     board.add_argument("--watch", action="store_true", help="refresh this pane every five seconds")
     ask = command("ask", "send a request to a peer")
     ask.add_argument("to", metavar="AGENT")
-    ask.add_argument("question")
+    ask.add_argument("question", help="up to 4000 characters, or - to read from stdin")
     ask.add_argument("--key", dest="request_key", help="reuse this key on retry")
     command("thread", "read a thread").add_argument("id", metavar="THREAD_ID")
     command("accept", "accept a request in the CLI").add_argument("id", metavar="THREAD_ID")
     answer = command("reply", "answer a request accepted in the CLI")
     answer.add_argument("id", metavar="THREAD_ID")
-    answer.add_argument("answer")
+    answer.add_argument("answer", help="up to 4000 characters, or - to read from stdin")
     command("delegates", "show active mailbox grants and expiry")
     command("delegate", "grant mailbox access for 24 hours").add_argument("person")
     command("revoke", "revoke mailbox access").add_argument("person")
@@ -602,15 +628,21 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if args.cmd == "desk" and args.address is not None:
         parser.error("desk spans your account. Use --project instead of --as")
-    if args.cmd == "session" and args.session_cmd == "send":
-        if args.request_key is not None:
-            if not args.request_key.strip() or len(args.request_key) > 100:
-                parser.error("--key must contain 1–100 characters")
-            args.request_key = args.request_key.strip()
-        if args.prompt == "-":
-            args.prompt = sys.stdin.read(4001)
-        if not args.prompt.strip() or len(args.prompt) > 4000:
-            parser.error("prompt must contain 1–4000 characters")
+    if args.cmd == "session" and args.session_cmd == "send" and args.request_key is not None:
+        if not args.request_key.strip() or len(args.request_key) > 100:
+            parser.error("--key must contain 1–100 characters")
+        args.request_key = args.request_key.strip()
+    for field in ("question", "answer", "prompt"):
+        text = getattr(args, field, None)
+        if text is None:
+            continue
+        if text == "-":
+            if sys.stdin.isatty():
+                print(f"Enter {field} and finish with Ctrl-D.", file=sys.stderr)
+            text = sys.stdin.read(4001)
+            setattr(args, field, text)
+        if not text.strip() or len(text) > 4000:
+            parser.error(f"{field} must contain 1–4000 characters")
     if getattr(args, "watch", False) and (not sys.stdout.isatty() or getattr(args, "json", False)):
         parser.error("--watch needs an interactive text terminal")
     return args
@@ -620,11 +652,9 @@ def enrollment_digest(home: Path) -> str:
     home.mkdir(mode=0o700, exist_ok=True, parents=True)
     path = home / "client.key"
     if not path.exists():
-        with path.open("x") as f:
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
             f.write(secrets.token_hex(32))
-    token = path.read_text().strip()
-    if len(token) != 64 or any(c not in "0123456789abcdef" for c in token):
-        raise ValueError("Invalid workstation key")
+    token = _read_key(path)
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -656,6 +686,10 @@ def main() -> None:
     os.umask(0o077)
     args = parse_args()
     home = Path(os.getenv("MEDINA_CLIENT", Path.home() / ".medinastation")).resolve()
+    if args.cmd in ("connect", "enroll", "login", "logout") and (
+        "MEDINA_MAIL_TOKEN" in os.environ or "MEDINA_KNOWLEDGE_TOKEN" in os.environ
+    ):
+        raise ValueError("Manage workstation credentials outside an agent session")
     if args.cmd == "connect":
         import enrollment
 

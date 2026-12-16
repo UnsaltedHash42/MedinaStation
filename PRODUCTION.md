@@ -2,7 +2,19 @@
 
 [All guides](docs/README.md) · [Run the tests](docs/testing.md) · [Try with two people](docs/knowledge.md#verify-with-two-people) · [Rollout checks](#decisions-before-company-use)
 
-**Trusted-team MVP.** The hosted service supports named enrollment, expiring mailbox grants, review handoff and an action log. Workstation OMP clients handle mail. The optional hosted chat shares one OMP conversation and reports available usage by sponsor. An optional OIDC policy requires a fresh browser sign-in at takeover. A company tenant, live terminal control and provider reconciliation remain unverified.
+**1.0.0rc1 is ready for a private trial with synthetic data.** The release scope is mail, questions about approved references and handoff of a hosted text conversation. Live terminal transfer is outside this release. Sponsors identify responsibility for a turn. The host’s provider configuration determines who pays.
+
+| Decision | What to verify |
+|---|---|
+| Public source preview | Merge the reviewed candidate after the [core workflow](.github/workflows/qa.yml) passes. Check a fresh clone, license and [reporting guidance](SECURITY.md). Keep the service private. |
+| Stable 1.0 for trusted teams | Run the [pilot](docs/pilot.md) on independent workstations. Require both directions to succeed without sharing profiles, all five receipts to match their sponsors, private questions to stay out of delegate views and revoked access to fail. Fix and repeat any failed step. |
+| Company deployment | Hold until the [operational checks](#decisions-before-company-use) pass in the intended environment. |
+
+## Release candidate checks
+
+`make proof-five` exercises five synthetic profiles against one host. All five reuse the same retry key. The test requires five distinct threads, one pending request per recipient, a linked answer for each sender and denial when reading another owner’s mailbox. This checks concurrency on one machine. It does not establish capacity for larger deployments.
+
+`make proof-https` also shuts down the host, restores the registry and Relay files to a new path and compares both owners’ receipts. A checkpoint taken after revocation rejects the older backup. The restored service denies the former delegate. This test excludes provider history and off-host recovery.
 
 ## Evidence from the MVP
 
@@ -30,7 +42,7 @@ Before company use, repeat this trial on separate workstations under two real te
 
 One operator ran two workstations and used two enrolled agent credentials. Two independently addressed threads contain the expected synthetic values, linked replies and accepting owners. The operator recorded the guest shutdown and restart. The historical verifier encoded that reboot narrative as a constant and chose threads by reviewer address. That method can select an old success after repeated trials.
 
-For repeat runs, record the build and both request receipts as the agents send. Give each workstation a unique challenge for that run. Capture each agent's authenticated board with `remote.py team` and check those exact receipts:
+For repeat runs, record the build and both request receipts as the agents send. Give each workstation a unique challenge for that run. Capture each agent’s authenticated board with `./medina remote --json team`. Save the two results privately as `writer-board.json` and `reviewer-board.json`. The files contain mail. Check only those exact receipts.
 
 ```sh
 python3 tests/hosted_exchange.py writer-board.json reviewer-board.json writer-request-uuid reviewer-request-uuid

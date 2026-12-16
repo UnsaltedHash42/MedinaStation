@@ -6,11 +6,17 @@ Run commands from the checkout on a Unix workstation with Python 3.12+, [uv](htt
 
 ## Pick a check
 
+For a quick install check, run `./medina doctor`. It needs no profile or model. Use `./medina doctor --json` for a summary with the build, Python version, OS, optional tool availability and checks completed.
+
 ```sh
 make test
 ```
 
-This runs the unit tests for registration, access, receipts, retries, expiry, migrations, usage, CLI output and the wiki bridge. For the unit tests **and all eight local integrations**, install OpenSSL, OMP and Herdr Core (`hc`), then run the following.
+This covers registration, access, receipts, retries, expiry, migrations, usage, CLI output and the wiki bridge. Two tests need OMP and skip when it is absent.
+
+With OpenSSL, run `make check-core` for the unit tests plus HTTPS, five-account delivery and CLI notifications. The [QA workflow](../.github/workflows/qa.yml) runs this set and the install check on Ubuntu and macOS with Python 3.12 and 3.14.
+
+For **all nine integration targets** plus the unit tests, install OpenSSL, OMP and Herdr Core (`hc`), then run the following.
 
 ```sh
 make check
@@ -20,7 +26,8 @@ A successful run exits with status 0. Each suite prints `OK` or a final `PASS` m
 
 | Target | What to check | Extra tools |
 |---|---|---|
-| `make proof-https` | Two-way mail over HTTPS, restart, handoff, device revocation and offboarding | OpenSSL |
+| `make proof-https` | Two-way mail over HTTPS, restart, handoff, offboarding and a cold restore after revocation | OpenSSL |
+| `make proof-five` | Five concurrent senders, retry isolation, live delivery, answers, sponsorship and denials | OpenSSL |
 | `make proof-notify` | Live requests, replies, private receipts, offline catch-up, revocation and an idle OMP session that waits for a prompt | OpenSSL, OMP |
 | `make proof-knowledge` | Wiki review, scoped OMP tools, receiver status, two-way private questions, approvals, sponsorship and withdrawal | OpenSSL, OMP |
 | `make proof-session` | Same hosted conversation after restart, one writer, retry, transfer, revocation and attribution | OpenSSL, OMP |
@@ -33,7 +40,7 @@ A successful run exits with status 0. Each suite prints `OK` or a final `PASS` m
 
 `make proof-vm` runs separately. Read the [guest setup](shared-sessions.md#repeat-on-two-workstations) first. Use a disposable Tart guest on a host-only network. The suite covers mail, live notifications, handoff, sign-in, knowledge review, two-way private questions and receiver disconnects.
 
-One operator controls both test identities. Before a wider pilot, run the [two-person trial](knowledge.md#verify-with-two-people) with independent accounts and workstations. Check the [release criteria](../PRODUCTION.md) for real sign-in and provider reconciliation.
+One operator controls both test identities. Before a wider pilot, run the [team trial](pilot.md) with independent accounts and workstations. Check the [release criteria](../PRODUCTION.md) for real sign-in and provider reconciliation.
 
 ## Other local tools
 

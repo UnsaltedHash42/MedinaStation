@@ -132,6 +132,71 @@ class ClientTests(unittest.TestCase):
             self.run_client("ask", "docs/sam/scribe", "Which file?")
         self.assertIn("--key " + self.call.call_args.args[2]["request_key"], error.getvalue())
 
+    def test_mail_bodies_can_stay_out_of_argv(self):
+        text = "Two lines\n" + "é" * 3990
+        self.run_client("ask", "docs/sam/scribe", "-", "--key", "same", stdin=text)
+        self.call.assert_called_once_with(
+            "request",
+            "human-cli",
+            {"to": "docs/sam/scribe", "question": text, "request_key": "same"},
+            None,
+        )
+        self.run_client("reply", "thread-id", "-", stdin=text)
+        self.call.assert_called_with(
+            "reply", "human-cli", {"id": "thread-id", "answer": text}, None
+        )
+        self.call.reset_mock()
+        for command in ("ask", "reply"):
+            for invalid in (" \n", "x" * 4001):
+                with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                    self.run_client(command, "peer", "-", stdin=invalid)
+                self.assertEqual(error.exception.code, 2)
+        self.call.assert_not_called()
+
+    def test_agent_cannot_remove_workstation_login_or_manage_enrollment(self):
+        ticket = self.home / "login.key"
+        ticket.write_text("a" * 64)
+        for key in ("MEDINA_MAIL_TOKEN", "MEDINA_KNOWLEDGE_TOKEN"):
+            with patch.dict(os.environ, {key: "workload"}):
+                for cmd in ("logout", "login", "enroll"):
+                    with self.assertRaisesRegex(ValueError, "outside an agent session"):
+                        self.run_client(cmd)
+            self.assertTrue(ticket.exists())
+        self.call.assert_not_called()
+
+    def test_workstation_keys_are_private_and_validated_before_sending(self):
+        (self.home / "endpoint").write_text("https://station.example")
+        (self.home / "client.key").write_text("a" * 64)
+        (self.home / "login.key").write_text("b" * 64)
+        with (
+            patch("remote.ssl.create_default_context"),
+            patch.dict(os.environ, MEDINA_CLIENT=str(self.home), clear=True),
+        ):
+            self.assertIn("X-Medina-Login", remote._connection()[2])
+            for name in ("client.key", "login.key"):
+                path = self.home / name
+                path.chmod(0o644)
+                with self.assertRaisesRegex(ValueError, "private"):
+                    remote._connection()
+                path.chmod(0o600)
+                path.write_text("malformed-key")
+                with self.assertRaises(ValueError) as error:
+                    remote._connection()
+                self.assertNotIn("malformed-key", str(error.exception))
+                path.write_text("a" * 64)
+            ticket = self.home / "login.key"
+            ticket.unlink()
+            ticket.symlink_to(self.home / "client.key")
+            with self.assertRaises(OSError):
+                remote._connection()
+            self.assertNotIn("X-Medina-Login", remote._connection(include_login=False)[2])
+            for key in ("MEDINA_MAIL_TOKEN", "MEDINA_KNOWLEDGE_TOKEN"):
+                for value in ("", "wrong", "a" * 64):
+                    with patch.dict(os.environ, {key: value}), self.assertRaises(ValueError):
+                        remote._connection()
+            with patch.dict(os.environ, MEDINA_MAIL_TOKEN="mail_" + "a" * 64):
+                self.assertNotIn("X-Medina-Login", remote._connection()[2])
+
     def test_shared_session_commands(self):
         self.call.return_value = self.session
         address = self.actor["address"]

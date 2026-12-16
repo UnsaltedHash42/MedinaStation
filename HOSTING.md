@@ -2,7 +2,7 @@
 
 [Guide index](docs/README.md) · [I received an invitation](docs/enrollment.md#recipient) · [Upgrade an existing host](#backup-and-upgrade)
 
-Alex and Sam exchange a review from separate workstations. Lee can join for a handoff. Use synthetic work on a private network. No model account required.
+Alex and Sam exchange a review from separate workstations. Lee can join for a handoff. Use synthetic work on a private network. No model account required. For an acceptance test, follow the [team trial](docs/pilot.md).
 
 | Where | What you need |
 |---|---|

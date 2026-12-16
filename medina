@@ -4,21 +4,26 @@ umask 077
 src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 export UV_PROJECT_ENVIRONMENT="$src/.pilot/medina-venv"
 case "${1-}" in
+    --version|-V)
+        sed -n 's/^version = "\(.*\)"$/MedinaStation \1/p' "$src/pyproject.toml"
+        exit 0 ;;
     -h|--help|"")
         cat <<'HELP'
 MedinaStation   /   OMP and Herdr
 
+  ./medina doctor                     Check a disposable local mail exchange
   ./medina demo                       Start a local three-account HTTPS demo
   ./medina as alex|sam|lee COMMAND    Act as a demo account
   ./medina remote --help              Use a workstation account
   ./medina host --help                Serve a registry or manage accounts
 
-Local development and host administration
+  ./medina --version                  Show the checkout version
+  ./medina --state PATH --help        Local development and registration
 HELP
-        set -- --help
-        module=medina_cli ;;
-    demo|host|remote|as)
+        exit 0 ;;
+    doctor|demo|host|remote|as)
         case "$1" in
+            doctor) module=doctor ;;
             demo) module=demo ;;
             host) module=hosted ;;
             remote) module=remote ;;
@@ -33,4 +38,8 @@ HELP
         shift ;;
     *) module=medina_cli ;;
 esac
+if ! command -v uv >/dev/null 2>&1; then
+    echo 'MedinaStation needs uv. Install from https://docs.astral.sh/uv/ then run ./medina doctor.' >&2
+    exit 127
+fi
 exec uv run --locked --project "$src" python -B "$src/$module.py" "$@"

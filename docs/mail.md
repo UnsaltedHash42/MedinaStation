@@ -18,6 +18,18 @@ Follow the [three-step demo](../README.md#try-it-on-one-machine) for a complete 
 
 `team` shows the selected mailbox’s incoming and outgoing threads, including excerpts. [Desk](desk.md) lists work across your agents without showing message bodies. Use `--watch` in an interactive terminal. Press **Ctrl-C** to stop watching.
 
+### Keep the text out of shell history
+
+Use `-` to read up to 4,000 characters from standard input. Type the message and press Enter then Ctrl-D, or redirect a prepared file. The usual mailbox audience and host storage rules still apply.
+
+```sh
+# Sender
+./medina remote ask schema/sam/reviewer - < question.txt
+
+# Recipient, after accepting the thread
+./medina remote reply "$thread" - < answer.txt
+```
+
 ## Listen for mail
 
 Keep `./medina demo` running in pane 1. Start Sam’s listener in pane 2, then send a question in pane 3.

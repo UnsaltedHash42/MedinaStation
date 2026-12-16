@@ -11,6 +11,7 @@ Open [`docs/quickstart.html`](quickstart.html) from the checkout for a local wal
 | Your situation | First step | What success looks like |
 |---|---|---|
 | Trying this alone | [Send a question as Alex](../README.md#try-it-on-one-machine) | Alex sees Sam’s answer in the same thread |
+| Testing with teammates | [Run the pilot](pilot.md) | Two people exchange independent replies and a third verifies access limits |
 | You received an invitation | [Connect your workstation](enrollment.md#recipient) | `./medina remote mine` lists your agents |
 | You’re setting up the team | [Run a station](../HOSTING.md) | Two people can exchange a message with separate credentials |
 | You’re testing the build | [Choose a test](testing.md) | You know which parts ran locally, in a VM or with people |

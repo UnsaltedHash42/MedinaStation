@@ -218,6 +218,45 @@ class HostedExchange(HostedProfiles):
         print(f"Verified delegate receipt {delegated}, revocation and offboarding")
 
 
+class MailRecovery(HostedProfiles):
+    def test_cold_restore_preserves_mail_and_revocation(self) -> None:
+        server = self.start_host()
+        ticket = self.client("alex", "ask", REVIEWER, "Which field?")["id"]
+        self.client("sam", "accept", ticket)
+        self.client("sam", "reply", ticket, "revision_id")
+        receipt = self.client("alex", "thread", ticket)
+        self.client("sam", "delegate", "lee")
+        self.client("lee", "--as", REVIEWER, "thread", ticket)
+        self.stop_host(server)
+        stale = shutil.copytree(self.state, self.root / "before-revocation")
+
+        server = self.start_host()
+        self.client("sam", "revoke", "lee")
+        self.stop_host(server)
+        anchor = self.root / "checkpoint.json"
+        anchor.write_text(self.run_cli(*self.host, "audit-checkpoint"))
+        old = subprocess.run(
+            [*self.host[:-1], str(stale), "audit-verify", "--against", str(anchor)],
+            check=False,
+            env=self.env,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertNotEqual(old.returncode, 0)
+        self.assertIn("ends before the trusted checkpoint", old.stderr)
+
+        # Force all mail reads through the restored files, even if a path was cached.
+        restored = shutil.copytree(self.state, self.root / "restored")
+        self.state.rename(self.root / "original")
+        self.host[-1] = str(restored)
+        self.start_host("--audit-anchor", str(anchor))
+        self.assertEqual(self.client("alex", "thread", ticket), receipt)
+        self.assertEqual(self.client("sam", "thread", ticket), receipt)
+        self.client("lee", "--as", REVIEWER, "thread", ticket, denied=403)
+
+
 @contextmanager
 def temporary_host() -> Iterator[HostedExchange]:
     """Provide the disposable TLS service and named profiles to the OMP proof."""

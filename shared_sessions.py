@@ -261,6 +261,9 @@ class SharedSessions:
             s.db.execute("UPDATE shared_sessions SET epoch=epoch+1 WHERE id=?", (sid,))
             s.record("session_turn_started", item["address"], request_id=turn_id, session=sid)
             accepted = _snapshot(s, device, sid)
+            # A login can expire while we read history and check the sponsor's budget.
+            if s.check_access:
+                s.check_access()
 
         # Commit before launching OMP. Never hold a registry lock during a provider request.
         try:

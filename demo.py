@@ -1,6 +1,7 @@
 """Start three synthetic accounts on a loopback-only MedinaStation host."""
 
 import argparse
+import fcntl
 import ipaddress
 import os
 import socket
@@ -15,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from access import provision
-from hosted import add_omp_options, app, shared_runner
+from hosted import Runner, add_omp_options, app, shared_runner
 from remote import enrollment_digest, station_art
 from station import Station
 
@@ -65,6 +66,23 @@ def prepare(root: Path, host: str, port: int) -> None:
             (client / "endpoint").write_text(f"https://{host}:{port}\n")
 
 
+def demo_server(
+    root: Path, runner: Runner | None = None, funding: str | None = None
+) -> uvicorn.Server:
+    return uvicorn.Server(
+        uvicorn.Config(
+            app(root / "registry", runner, knowledge_funding=funding),
+            ssl_certfile=str(root / "server.crt"),
+            ssl_keyfile=str(root / "server.key"),
+            ws_max_size=1024,
+            ws_max_queue=1,
+            ws_per_message_deflate=False,
+            proxy_headers=False,
+            access_log=False,
+        )
+    )
+
+
 def main() -> None:
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -72,10 +90,21 @@ def main() -> None:
     add_omp_options(parser)
     args = parser.parse_args()
     runner = shared_runner(args)
-    # Bind before refreshing trust files so a second start cannot break a running demo.
-    with socket.create_server(("127.0.0.1", args.port)) as sock:
+    # A second demo on another port would replace the first demo's client trust files.
+    DEMO.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with (
+        (DEMO / ".demo.lock").open("a") as lock,
+        socket.create_server(("127.0.0.1", args.port)) as sock,
+    ):
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError(
+                "A demo is already running in this checkout. Use its client panes."
+            ) from exc
         host, port = sock.getsockname()
         prepare(DEMO, host, port)
+        server = demo_server(DEMO, runner, args.knowledge_funding)
         print(station_art())
         print(f"Local demo on https://{host}:{port}  |  Ctrl-C stops the host\n")
         print("In another pane, try")
@@ -84,18 +113,6 @@ def main() -> None:
         if runner:
             print('  ./medina as alex session new "Release notes"')
         print("  ./medina as alex team --watch\n", flush=True)
-        server = uvicorn.Server(
-            uvicorn.Config(
-                app(DEMO / "registry", runner, knowledge_funding=args.knowledge_funding),
-                ssl_certfile=str(DEMO / "server.crt"),
-                ssl_keyfile=str(DEMO / "server.key"),
-                ws_max_size=1024,
-                ws_max_queue=1,
-                ws_per_message_deflate=False,
-                proxy_headers=False,
-                access_log=False,
-            )
-        )
         server.run(sockets=[sock])
 
 

@@ -641,6 +641,9 @@ def call(s: Station, actor: dict, op: str, args: dict, shared, *, workload: bool
                     _change(s, actor, row, item, op, args, shared)
                 row = _question(s, actor, row["id"])
         result = _receipt(s, actor, row)
+        # An expired sign-in must not consume a turn or leave a billable receipt.
+        if job and s.check_access:
+            s.check_access()
     if job:
         # Only the writer that inserted the turn may submit work, after commit.
         try:

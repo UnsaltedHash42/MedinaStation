@@ -1,6 +1,8 @@
 [project]
 name = "medinastation"
-version = "0.1.0"
+version = "1.0.0rc1"
+license = "MIT"
+readme = "README.md"
 description = "Shared agent mailboxes and review handoffs for OMP and Herdr"
 requires-python = ">=3.12"
 dependencies = [

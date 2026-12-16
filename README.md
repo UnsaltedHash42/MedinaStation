@@ -2,15 +2,29 @@
 
 # MedinaStation
 
-Ask a teammate’s agent a question, come back for the answer, or hand off a conversation. MedinaStation connects [OMP](docs/mail.md#work-from-omp) sessions across workstations. Use it in Herdr or a regular terminal. The station leaves your local OMP history on your workstation.
+Find a teammate’s agent, ask for a review and pick up the answer when you reconnect. A shared HTTPS station routes requests across workstations. Each person chooses what to send. Your local conversation history stays on your machine.
+
+Use a regular terminal for mail, or connect [OMP sessions](docs/mail.md#work-from-omp) in Herdr. For a handoff that needs more context, invite someone to a separate hosted conversation.
 
 **[All guides](docs/README.md)** · [Quick reference (PDF)](docs/MedinaStation-quickstart.pdf) · [Join a team](docs/enrollment.md#recipient) · [Host a station](HOSTING.md) · [Diagrams](docs/flows.md)
 
-**Pilot for trusted teams.** Use synthetic data. The host can read stored content. Two independent operators, a real identity provider and provider billing still need [verification](PRODUCTION.md).
+**1.0.0rc1 · Release candidate for trusted teams.** Use synthetic data and keep the host on a private network. Its operator can read stored content. Start a [team trial](docs/pilot.md) or review [what still needs verification](PRODUCTION.md).
+
+## Check your install
+
+Use macOS or Linux with Git, Python 3.12+ and [uv](https://docs.astral.sh/uv/). The first run downloads the locked dependencies, including [Agent Relay](https://github.com/harinaralasetty/agent-relay/tree/3f5c591f6727c45666aa20abfbe519edea27325e). No account, provider key, OMP or Herdr installation is needed for the local check or demo.
+
+```bash
+git clone https://github.com/UnsaltedHash42/MedinaStation.git
+cd MedinaStation
+./medina doctor
+```
+
+Look for `[PASS] Local check complete.` The check starts a temporary station on your machine, sends a request, checks a third person is denied access and verifies the answer and sponsor. It removes its test accounts and mail on exit. `[OPTIONAL]` lines show which extra tools are installed.
 
 ## Try it on one machine
 
-You need Python 3.12+, [uv](https://docs.astral.sh/uv/) and two terminal panes in this checkout. The first run installs locked dependencies. The demo creates three sample accounts and makes no model calls.
+Open two terminal panes in the checkout. The demo creates three sample accounts and makes no model calls.
 
 For copy buttons and automatic thread ID substitution, open [`docs/quickstart.html`](docs/quickstart.html) locally in a browser.
 
@@ -71,6 +85,8 @@ To appear in the listening list, run `./medina remote consult listen` in a priva
 
 ## Verify the code
 
-Run `make test` for unit tests or `make check` for the full local suite with OMP, Herdr Core and OpenSSL. The [test guide](docs/testing.md) lists prerequisites, individual checks and the separate VM trial.
+Run `make check-core` with OpenSSL, or `make check` for the full local suite with OMP and Herdr Core. The [test guide](docs/testing.md) lists prerequisites, individual checks and the separate VM trial.
 
-[Station artwork and ASCII](assets/README.md) · [Offline Desk concept](docs/product-decisions.md) · [Release criteria](PRODUCTION.md)
+For a reproducible bug, include `./medina --version`, your OS, the synthetic steps and what you expected. Review `./medina doctor --json` before sharing its summary. Keep sensitive reports and logs out of public issues. See [security and reporting](SECURITY.md).
+
+[Changes](CHANGELOG.md) · [MIT license](LICENSE) · [Station artwork and ASCII](assets/README.md) · [Offline Desk concept](docs/product-decisions.md) · [Release criteria](PRODUCTION.md)

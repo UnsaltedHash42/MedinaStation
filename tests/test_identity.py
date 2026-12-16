@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from test_accounts import NamedProfiles
-from test_sessions import Model
+from test_budgets import MeasuredModel
 
 import identity
 import ledger
@@ -32,7 +32,10 @@ CONFIG = {
 class IdentityTests(NamedProfiles):
     def setUp(self):
         super().setUp()
-        self.client = self.enterContext(TestClient(app(self.root, Model())))
+        self.model = MeasuredModel()
+        self.client = self.enterContext(
+            TestClient(app(self.root, self.model, knowledge_funding="local"))
+        )
         self.parser = argparse.ArgumentParser()
         identity.add_commands(self.parser.add_subparsers(dest="cmd"))
         self.config = self.root / "identity.json"
@@ -231,6 +234,36 @@ class IdentityTests(NamedProfiles):
         self.station.db.execute("UPDATE login_tokens SET take_until=unixepoch()")
         take(two, "2", 403)
         self.request("sam", "session_show", id=two["id"])
+
+    def test_login_expiring_during_admission_cannot_start_or_charge_a_turn(self):
+        self.enable()
+        self.login("alex")
+        self.login("sam")
+        chat = self.request("alex", "session_new", title="One")
+        package = self.request(
+            "sam", "kb_propose", title="Schedule", body="Friday", source="Guide", base="0"
+        )
+        ref = {"id": package["id"], "revision": "1"}
+        self.request("sam", "kb_publish", **ref)
+        question = self.request("alex", "qa_propose", **ref, question="Day?", request_key="q")
+        self.request("alex", "qa_send", id=question["id"], allow_model=self.model.model)
+
+        def expire_while_checking_budget(station, _address):
+            station.db.execute("UPDATE login_tokens SET expires=unixepoch()")
+            return station.db.execute("SELECT CURRENT_TIMESTAMP").fetchone()[0]
+
+        with patch("shared_sessions.check_dispatch", expire_while_checking_budget):
+            self.request(
+                "alex", "session_send", 401, id=chat["id"], epoch="1", prompt="A", request_key="a"
+            )
+        self.assertEqual(self.request("alex", "session_show", id=chat["id"]), chat)
+        with patch("budgets.check_dispatch", expire_while_checking_budget):
+            self.request(
+                "sam", "qa_draft", 401, id=question["id"], model=self.model.model, funding="local"
+            )
+        self.assertNotIn("turn", self.request("sam", "qa_show", id=question["id"]))
+        self.assertIsNone(self.station.db.execute("SELECT 1 FROM knowledge_turns").fetchone())
+        self.assertEqual(self.model.calls, [])
 
     def test_expiry_suspension_signout_and_permanent_subject(self):
         self.enable()

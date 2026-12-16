@@ -1,11 +1,18 @@
 export UV_PROJECT_ENVIRONMENT := $(CURDIR)/.pilot/medina-venv
 export PYTHONDONTWRITEBYTECODE := 1
 
-.PHONY: check test proof proof-herdr proof-https proof-team proof-session proof-vm proof-enterprise proof-knowledge proof-notify
+.PHONY: check check-core test proof proof-herdr proof-https proof-team proof-session proof-vm proof-enterprise proof-knowledge proof-notify proof-five
 test:
 	uv run --locked python -B -m unittest discover -s tests -p 'test_*.py' -v
 
-check: test proof-notify proof-knowledge proof-https proof-session proof-enterprise proof proof-herdr proof-team
+check-core: test proof-https proof-five
+	uv run --locked python -B tests/notify_proof.py
+
+check: check-core proof-knowledge proof-session proof-enterprise proof proof-herdr proof-team
+	uv run --locked python -B tests/omp_notify_proof.py
+
+proof-five:
+	uv run --locked python -B tests/five_proof.py
 
 proof-notify:
 	uv run --locked python -B tests/notify_proof.py
