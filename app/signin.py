@@ -11,10 +11,16 @@ import sys
 import time
 import webbrowser
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from socketserver import TCPServer
 from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qs, urlencode, urlsplit
+
+
+class _CallbackServer(TCPServer):
+    # HTTPServer does a blocking reverse lookup even for a numeric loopback address.
+    allow_reuse_address = True
 
 
 def browser_code(config: dict, verifier: str) -> str:
@@ -76,7 +82,7 @@ def browser_code(config: dict, verifier: str) -> str:
             self.end_headers()
             self.wfile.write(b"Return to MedinaStation in your terminal. You can close this tab.")
 
-    with HTTPServer(("127.0.0.1", callback.port), Callback) as server:
+    with _CallbackServer(("127.0.0.1", callback.port), Callback) as server:
         server.timeout = 1
         deadline = time.monotonic() + 170
         print(f"Sign in at {endpoint.netloc} in your browser.", file=sys.stderr)

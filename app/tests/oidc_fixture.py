@@ -12,8 +12,9 @@ from base64 import urlsafe_b64encode
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from socketserver import ThreadingTCPServer
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -131,8 +132,9 @@ def issuer(root: Path, *, host: str = "127.0.0.1") -> Iterator[Provider]:
 
     with (
         TemporaryDirectory(dir=root) as tmp,
-        ThreadingHTTPServer((host, 0), Endpoint) as server,
+        ThreadingTCPServer((host, 0), Endpoint) as server,
     ):
+        server.daemon_threads = True
         ca = Path(tmp) / "ca.pem"
         private = Path(tmp) / "tls.key"
         cert, key = certificate(host)
@@ -143,7 +145,7 @@ def issuer(root: Path, *, host: str = "127.0.0.1") -> Iterator[Provider]:
         tls.load_cert_chain(ca, private)
         private.unlink()
         server.socket = tls.wrap_socket(server.socket, server_side=True)
-        origin = f"https://{host}:{server.server_port}"
+        origin = f"https://{host}:{server.server_address[1]}"
         with socket.create_server(("127.0.0.1", 0)) as callback:
             redirect = f"http://127.0.0.1:{callback.getsockname()[1]}/callback"
         config = {

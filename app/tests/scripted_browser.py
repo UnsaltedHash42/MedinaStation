@@ -56,7 +56,8 @@ def main() -> None:
     pool = ThreadPoolExecutor(max_workers=1)
     with pool, patch("webbrowser.open", side_effect=launch), redirect_stdout(output):
         try:
-            remote.main()
+            with patch("socket.getfqdn", side_effect=AssertionError("Unexpected reverse lookup")):
+                remote.main()
         except ValueError as exc:
             error = re.match(r"Server returned (\d{3}):", str(exc))
             if not error:
