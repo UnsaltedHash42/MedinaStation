@@ -1,6 +1,6 @@
 # Connect a workstation with one invitation
 
-[Guide index](README.md) · [Host setup](../HOSTING.md) · [Issue another invitation](#host-operator)
+[Guide index](README.md) · [Host setup](HOSTING.md) · [Issue another invitation](#host-operator)
 
 Each workstation gets its own key. Your model accounts and provider keys stay unchanged.
 
@@ -47,7 +47,7 @@ For multiple agents, select one with `./medina remote --as docs/alex/writer whoa
 
 ## Host operator
 
-For a new station, [register agents first](../HOSTING.md#1-register-the-agents). To add a device for Alex, use a second shell on the host. Replace the IP with your trial address. Supply one public PEM certificate for the CA or self-signed server and an unused filename.
+For a new station, [register agents first](HOSTING.md#1-register-the-agents). To add a device for Alex, use a second shell on the host. Replace the IP with your trial address. Supply one public PEM certificate for the CA or self-signed server and an unused filename.
 
 ```sh
 base="$HOME/.medina-host"
@@ -72,12 +72,12 @@ Only the newest pending invitation for a person works. Give it directly to that 
 | Invitation expired, cancelled or used | Check with the operator who received it. Request a replacement for this device if needed. |
 | File write failed before sending | The client removes the files it created. Fix the local issue and retry while the invitation is valid. |
 | Enrollment succeeded but sign-in failed | Keep the profile and retry `./medina remote login`. |
-| Enrollment outcome unknown | Keep the profile. Try `./medina remote mine` after signing in if required. Ask the operator to check `identity status` and the enrollment event in the [audit log](audit.md). Running `./medina remote enroll` in the same profile prints the existing digest for [manual verification](../HOSTING.md#manual-enrollment). |
+| Enrollment outcome unknown | Keep the profile. Try `./medina remote mine` after signing in if required. Ask the operator to check `identity status` and the enrollment event in the [audit log](audit.md). Running `./medina remote enroll` in the same profile prints the existing digest for [manual verification](HOSTING.md#manual-enrollment). |
 | Lost device or wrong account | The operator runs `./medina host --state "$state" identity revoke-device DEVICE_UUID` and cancels any pending invitation. |
 
 ## Standalone client
 
-With Python 3.9+ on Unix, copy these files from one release and keep the directory layout. Replace `./medina remote` with `python3 remote.py`.
+With Python 3.9+ on Unix, copy these files from `app/` in one release and keep the directory layout. Run the commands from the directory containing `remote.py`. Replace `./medina remote` with `python3 remote.py`.
 
 | Task | Files to take |
 |---|---|

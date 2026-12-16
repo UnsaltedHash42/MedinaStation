@@ -1,8 +1,9 @@
 #!/bin/sh
 set -eu
 umask 077
-src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
-export UV_PROJECT_ENVIRONMENT="$src/.pilot/medina-venv"
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+src="$root/app"
+export UV_PROJECT_ENVIRONMENT="$root/.pilot/medina-venv"
 case "${1-}" in
     --version|-V)
         sed -n 's/^version = "\(.*\)"$/MedinaStation \1/p' "$src/pyproject.toml"
@@ -29,7 +30,7 @@ HELP
             remote) module=remote ;;
             as)
                 case "${2-}" in
-                    alex|sam|lee) export MEDINA_CLIENT="$src/.pilot/demo/$2" ;;
+                    alex|sam|lee) export MEDINA_CLIENT="$root/.pilot/demo/$2" ;;
                     *) echo "Usage: ./medina as {alex|sam|lee} COMMAND" >&2; exit 2 ;;
                 esac
                 shift

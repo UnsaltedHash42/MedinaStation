@@ -1,6 +1,6 @@
 # Control hosted chat and knowledge usage
 
-[All guides](README.md) · [Host setup](../HOSTING.md) · [Pause and resume](#pause-and-resume) · [Review attribution](#review-attribution)
+[All guides](README.md) · [Host setup](HOSTING.md) · [Pause and resume](#pause-and-resume) · [Review attribution](#review-attribution)
 
 The host operator can pause new turns or set daily limits for a person, a project, or both. Start with named profiles and [hosted conversations](shared-sessions.md). Run the commands on the host and set `state` to the registry directory. No limits apply until you set them.
 

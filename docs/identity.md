@@ -4,7 +4,7 @@
 
 A new registry uses named workstation keys by default. An operator can require OpenID Connect (OIDC) for the entire registry. This keeps each person's login separate from the model provider account that pays for shared chat.
 
-Run `make proof-enterprise` for an isolated rehearsal. It uses real HTTPS, a local test issuer, a scripted browser and OMP with a scripted model. No company tenant, provider account or browser profile is needed.
+Run `make -C app proof-enterprise` for an isolated rehearsal. It uses real HTTPS, a local test issuer, a scripted browser and OMP with a scripted model. No company tenant, provider account or browser profile is needed.
 
 ## What the host checks
 
@@ -37,7 +37,7 @@ A normal login allows an authorized person to read a shared transcript. Each `se
 
 ## Configure a test registry
 
-1. Use a **separate test registry** with synthetic profiles. Follow [host enrollment](../HOSTING.md#2-enroll-each-workstation). Stop any older server before upgrading. Back up the registry, Relay workspaces and any OMP home together. The configuration below takes effect on all enrolled workstations at once. Existing logins, pending sign-ins and OMP mail tokens become invalid. Legacy agent keys cannot use an OIDC registry.
+1. Use a **separate test registry** with synthetic profiles. Follow [host enrollment](HOSTING.md#2-enroll-each-workstation). Stop any older server before upgrading. Back up the registry, Relay workspaces and any OMP home together. The configuration below takes effect on all enrolled workstations at once. Existing logins, pending sign-ins and OMP mail tokens become invalid. Legacy agent keys cannot use an OIDC registry.
 2. Create a native public application in an approved test tenant with Authorization Code and S256 PKCE. Register an exact redirect such as `http://127.0.0.1:43177/callback`. Use a free port above 1023 on each workstation. A remote shell without a local browser cannot receive this callback.
 3. Copy the exact issuer, authorization endpoint, token endpoint and JWKS URI from the provider's discovery metadata. Use a single HTTPS origin. This implementation accepts a public client with no client secret, a single audience, RS256 signing keys and an ID token that includes `auth_time`. Keep the app assignment limited to testers. The first configuration fixes the issuer and client ID for this registry. Use a new test registry to change either one.
 
@@ -64,7 +64,7 @@ On the host, use the exact subjects independently confirmed for this client. Eac
 ./medina host --state "$state" identity status
 ```
 
-Ship `remote.py` and `signin.py` together to each enrolled workstation. Keep the station certificate and credential directory private. Start the HTTPS server as described in [hosting](../HOSTING.md#3-start-the-service). Append `--require-oidc` to refuse a registry that lacks browser sign-in. Use [a trusted checkpoint](audit.md#check-a-restored-registry-before-serving) when restoring a registry. From each person's own desktop, run the following.
+Copy `app/remote.py` and `app/signin.py` together to each enrolled workstation. Keep the station certificate and credential directory private. Start the HTTPS server as described in [hosting](HOSTING.md#3-start-the-service). Append `--require-oidc` to refuse a registry that lacks browser sign-in. Use [a trusted checkpoint](audit.md#check-a-restored-registry-before-serving) when restoring a registry. On each workstation, run these commands in the directory containing `remote.py`.
 
 ```sh
 python3 remote.py login

@@ -105,7 +105,7 @@ On a fresh demo, Sam sees `No active delegates.` Alex sees `schema/sam/reviewer`
 
 ## Work from OMP
 
-Install OMP and configure a model for the `personal-peer-pilot` profile. Opening these sessions can use that model’s quota. For a check with a scripted provider, use [`make proof-team`](testing.md).
+Install OMP and configure a model for the `personal-peer-pilot` profile. Opening these sessions can use that model’s quota. For a check with a scripted provider, use [`make -C app proof-team`](testing.md).
 
 Open two more panes with the demo still running.
 
@@ -121,7 +121,7 @@ The agent can use `station_inbox` to read pending reviews, `station_replies` to 
 
 Legacy agent keys and knowledge sessions have no mail listener. If OMP reports `Mail stopped`, check access with `./medina remote mine`, sign in if needed and reopen with `./medina remote open -- --continue`.
 
-The host uses the role assigned at registration. Mail sessions load a matching [reviewer](../templates/reviewer.md), [specialist](../templates/specialist.md) or [scribe](../templates/scribe.md) prompt when available. A [knowledge session](knowledge.md#give-an-agent-access) has a separate set of tools.
+The host uses the role assigned at registration. Mail sessions load a matching [reviewer](../app/templates/reviewer.md), [specialist](../app/templates/specialist.md) or [scribe](../app/templates/scribe.md) prompt when available. A [knowledge session](knowledge.md#give-an-agent-access) has a separate set of tools.
 
 ## Recover interrupted work
 

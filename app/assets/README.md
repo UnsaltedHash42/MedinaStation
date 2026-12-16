@@ -1,6 +1,6 @@
 # MedinaStation artwork
 
-[Field guide](../docs/README.md) · [Quick reference](../docs/MedinaStation-quickstart.pdf) · [Project home](../README.md)
+[Field guide](../../docs/README.md) · [Quick reference](../../docs/MedinaStation-quickstart.pdf) · [Project home](../../README.md)
 
 <img src="medina-lockup.svg" width="420" alt="MedinaStation wordmark with station and ring">
 

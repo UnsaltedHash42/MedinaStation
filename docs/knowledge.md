@@ -12,7 +12,7 @@ Read a published note, then ask its owner about one passage. Both people keep th
 | A review someone else can finish | [Mail](mail.md) | Both mailbox owners and their active delegates |
 | The whole hosted conversation | [Shared session](shared-sessions.md) | The owner and invited guest |
 
-The host stores text in SQLite. You must trust the operator and each workstation’s OS account. Use synthetic examples until the [deployment checks](../PRODUCTION.md) pass.
+The host stores text in SQLite. You must trust the operator and each workstation’s OS account. Use synthetic examples until the [deployment checks](PRODUCTION.md) pass.
 
 ## Try it in two Herdr panes
 
@@ -232,7 +232,7 @@ The host starts a fresh OMP history with tools disabled. It sends the question a
 
 ## Verify with two people
 
-Run `make proof-knowledge` for a one-machine test with HTTPS, OMP, a temporary wiki and scripted providers. For an independent trial, use two people on separate workstations with fresh credentials.
+Run `make -C app proof-knowledge` for a one-machine test with HTTPS, OMP, a temporary wiki and scripted providers. For an independent trial, use two people on separate workstations with fresh credentials.
 
 1. Publish two different synthetic references. Keep a distinct private marker outside each selected section. Enable a copy, disconnect one workstation and find its quoted answer from the other.
 2. Ask about a specific line in each direction. Restart the host after sending. Check that each owner receives exactly one pending question, sees the intended text and can release a reply. Check that both private markers stay absent.

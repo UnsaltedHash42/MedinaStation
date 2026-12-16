@@ -30,4 +30,4 @@ jobs:
         run: |
           ./medina --version
           ./medina doctor --json
-          make check-core
+          make -C app check-core

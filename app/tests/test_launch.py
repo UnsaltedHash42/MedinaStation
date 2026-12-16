@@ -25,7 +25,7 @@ class LaunchTests(unittest.TestCase):
     def test_help_and_version_do_not_install_anything(self):
         def launch(*args):
             return subprocess.run(
-                [ROOT / "medina", *args],
+                [ROOT.parent / "medina", *args],
                 check=True,
                 text=True,
                 capture_output=True,

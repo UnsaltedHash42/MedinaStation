@@ -143,7 +143,7 @@ def main() -> int:
             "Check temporary storage and permission to bind a loopback port.",
             "Check that local HTTPS and WebSocket connections are allowed.",
             "Lee’s access check failed. Stop the trial and investigate.",
-            "Check local storage and retry the review with make proof-https.",
+            "Check local storage and retry the review with make -C app proof-https.",
             "Check that the temporary service stopped and its files were removed.",
         )[len(passed)]
     if args.json:

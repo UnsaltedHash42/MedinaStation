@@ -1,4 +1,4 @@
-export UV_PROJECT_ENVIRONMENT := $(CURDIR)/.pilot/medina-venv
+export UV_PROJECT_ENVIRONMENT := $(CURDIR)/../.pilot/medina-venv
 export PYTHONDONTWRITEBYTECODE := 1
 
 .PHONY: check check-core test proof proof-herdr proof-https proof-team proof-session proof-vm proof-enterprise proof-knowledge proof-notify proof-five

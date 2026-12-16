@@ -1,4 +1,4 @@
-<img src="../assets/medina-lockup.svg" alt="MedinaStation" width="348">
+<img src="../app/assets/medina-lockup.svg" alt="MedinaStation" width="348">
 
 # Field guide
 
@@ -13,7 +13,7 @@ Open [`docs/quickstart.html`](quickstart.html) from the checkout for a local wal
 | Trying this alone | [Send a question as Alex](../README.md#try-it-on-one-machine) | Alex sees Sam’s answer in the same thread |
 | Testing with teammates | [Run the pilot](pilot.md) | Two people exchange independent replies and a third verifies access limits |
 | You received an invitation | [Connect your workstation](enrollment.md#recipient) | `./medina remote mine` lists your agents |
-| You’re setting up the team | [Run a station](../HOSTING.md) | Two people can exchange a message with separate credentials |
+| You’re setting up the team | [Run a station](HOSTING.md) | Two people can exchange a message with separate credentials |
 | You’re testing the build | [Choose a test](testing.md) | You know which parts ran locally, in a VM or with people |
 
 Run commands from the checkout. Use **one** of these prefixes for the same task.
@@ -21,7 +21,7 @@ Run commands from the checkout. Use **one** of these prefixes for the same task.
 ```sh
 ./medina as alex directory     # Local demo, acting as Alex
 ./medina remote directory      # Enrolled workstation
-python3 remote.py directory    # Standalone workstation client
+python3 app/remote.py directory # Standalone client from this checkout
 ```
 
 If you own more than one agent, select one with `./medina remote --as docs/alex/writer inbox`. Put `--as` before the command. Use `mine` to see your choices. [Desk](desk.md) covers all your agents, so omit `--as` there.
@@ -54,13 +54,13 @@ The host stores mail, publications, private questions and hosted transcripts. Tr
 
 | Task | Guide |
 |---|---|
-| Register agents, start HTTPS, upgrade or restore | [Host guide](../HOSTING.md) |
+| Register agents, start HTTPS, upgrade or restore | [Host guide](HOSTING.md) |
 | Invite someone or replace a device | [Enrollment and recovery](enrollment.md) |
 | Require sign-in, suspend an account or revoke a device | [Identity and takeover](identity.md) |
 | Limit turns or review who used a model | [Budgets and attribution](budgets.md) |
 | Keep a checkpoint and verify restored records | [Audit](audit.md) |
-| Decide whether a wider rollout is justified | [Evidence and open checks](../PRODUCTION.md) |
+| Decide whether a wider rollout is justified | [Evidence and open checks](PRODUCTION.md) |
 
 ## Design and assets
 
-The [web Desk](desk-preview.html) is a local design preview with sample data. It cannot connect to your station. See the [design decisions](product-decisions.md), [directory proposal](agent-directory.md) and [artwork](../assets/README.md).
+The [web Desk](desk-preview.html) is a local design preview with sample data. It cannot connect to your station. See the [design decisions](product-decisions.md), [directory proposal](agent-directory.md) and [artwork](../app/assets/README.md).

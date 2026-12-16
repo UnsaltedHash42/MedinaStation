@@ -13,7 +13,7 @@ class FiveProfiles(NotificationClient):
         addresses = (WRITER, REVIEWER, SCRIBE, "infra/jo/planner", "docs/ren/editor")
         people = [address.split("/")[1] for address in addresses]
         for person, address in zip(people[3:], addresses[3:]):
-            self.run_cli("./medina", "--state", str(self.state), "register", address, "Specialist")
+            self.run_cli("../medina", "--state", str(self.state), "register", address, "Specialist")
             self.enroll(person, person)
         self.start_host()
         watchers = [self.watch(person, "listen", "--json") for person in people]

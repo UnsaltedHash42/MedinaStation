@@ -1,40 +1,40 @@
 # MedinaStation release decision
 
-[All guides](docs/README.md) · [Run the tests](docs/testing.md) · [Try with two people](docs/knowledge.md#verify-with-two-people) · [Rollout checks](#decisions-before-company-use)
+[All guides](README.md) · [Run the tests](testing.md) · [Try with two people](knowledge.md#verify-with-two-people) · [Rollout checks](#decisions-before-company-use)
 
 **1.0.0rc1 is ready for a private trial with synthetic data.** The release scope is mail, questions about approved references and handoff of a hosted text conversation. Live terminal transfer is outside this release. Sponsors identify responsibility for a turn. The host’s provider configuration determines who pays.
 
 | Decision | What to verify |
 |---|---|
-| Public source preview | Merge the reviewed candidate after the [core workflow](.github/workflows/qa.yml) passes. Check a fresh clone, license and [reporting guidance](SECURITY.md). Keep the service private. |
-| Stable 1.0 for trusted teams | Run the [pilot](docs/pilot.md) on independent workstations. Require both directions to succeed without sharing profiles, all five receipts to match their sponsors, private questions to stay out of delegate views and revoked access to fail. Fix and repeat any failed step. |
+| Public source preview | Merge the reviewed candidate after the [core workflow](../.github/workflows/qa.yml) passes. Check a fresh clone, license and [reporting guidance](SECURITY.md). Keep the service private. |
+| Stable 1.0 for trusted teams | Run the [pilot](pilot.md) on independent workstations. Require both directions to succeed without sharing profiles, all five receipts to match their sponsors, private questions to stay out of delegate views and revoked access to fail. Fix and repeat any failed step. |
 | Company deployment | Hold until the [operational checks](#decisions-before-company-use) pass in the intended environment. |
 
 ## Release candidate checks
 
-`make proof-five` exercises five synthetic profiles against one host. All five reuse the same retry key. The test requires five distinct threads, one pending request per recipient, a linked answer for each sender and denial when reading another owner’s mailbox. This checks concurrency on one machine. It does not establish capacity for larger deployments.
+`make -C app proof-five` exercises five synthetic profiles against one host. All five reuse the same retry key. The test requires five distinct threads, one pending request per recipient, a linked answer for each sender and denial when reading another owner’s mailbox. This checks concurrency on one machine. It does not establish capacity for larger deployments.
 
-`make proof-https` also shuts down the host, restores the registry and Relay files to a new path and compares both owners’ receipts. A checkpoint taken after revocation rejects the older backup. The restored service denies the former delegate. This test excludes provider history and off-host recovery.
+`make -C app proof-https` also shuts down the host, restores the registry and Relay files to a new path and compares both owners’ receipts. A checkpoint taken after revocation rejects the older backup. The restored service denies the former delegate. This test excludes provider history and off-host recovery.
 
 ## Evidence from the MVP
 
-`make proof-notify` checks live mail and private question alerts, restart, catch-up and delegate revocation. A real OMP client stayed idle when mail arrived. Its next prompted turn sent the count or latest thread ID to a scripted provider without sending the message body. In `make proof-vm`, a listener in a macOS guest saw a request from the host Mac before the first fallback poll. The guest accepted the request and replied. One person ran both sides.
+`make -C app proof-notify` checks live mail and private question alerts, restart, catch-up and delegate revocation. A real OMP client stayed idle when mail arrived. Its next prompted turn sent the count or latest thread ID to a scripted provider without sending the message body. In `make -C app proof-vm`, a listener in a macOS guest saw a request from the host Mac before the first fallback poll. The guest accepted the request and replied. One person ran both sides.
 
 The single host allows [16 live subscriptions](HOSTING.md#live-notifications). In a local check, 16 listeners for one mailbox received the signal and an extra client could still read the count over HTTPS. Measure connection limits and delivery times with your intended mix of users and sessions before expanding the trial.
 
-`make proof-knowledge` exercises a synthetic Markdown wiki, HTTPS and OMP on one machine. It checks the five tools offered to the model, a queued consultation across restart, approval before release, a mailbox delegate denial, separate sponsors, withdrawal and a fresh hosted model context.
+`make -C app proof-knowledge` exercises a synthetic Markdown wiki, HTTPS and OMP on one machine. It checks the five tools offered to the model, a queued consultation across restart, approval before release, a mailbox delegate denial, separate sponsors, withdrawal and a fresh hosted model context.
 
-`make proof-vm` also passed these checks with Sam's workstation and wiki in a disposable macOS guest. The owners exchanged private questions in both directions. The guest observed Alex's receiver start and disconnect. The trial also checked pausing and resuming private delivery. One operator controlled both accounts. The [independent two-workstation knowledge trial](docs/knowledge.md#verify-with-two-people) remains open.
+`make -C app proof-vm` also passed these checks with Sam's workstation and wiki in a disposable macOS guest. The owners exchanged private questions in both directions. The guest observed Alex's receiver start and disconnect. The trial also checked pausing and resuming private delivery. One operator controlled both accounts. The [independent two-workstation knowledge trial](knowledge.md#verify-with-two-people) remains open.
 
 Before using a real wiki, verify the whole station may read each publication and agree who withdraws outdated material. The bridge checks a local checkout on demand. Wiki permission changes do not propagate automatically.
 
-`make proof-https` uses three synthetic accounts and four credentials on one machine. It exercises restart, revocation, transfer and rejection of the previous writer. `make proof-team` sends mail through Herdr and OMP over HTTPS with a deterministic model. The earlier Mac and VM trial used two enrolled accounts under one operator, verified a boot ID change and checked both messages and an explicit handoff. A trial with independent people remains open.
+`make -C app proof-https` uses three synthetic accounts and four credentials on one machine. It exercises restart, revocation, transfer and rejection of the previous writer. `make -C app proof-team` sends mail through Herdr and OMP over HTTPS with a deterministic model. The earlier Mac and VM trial used two enrolled accounts under one operator, verified a boot ID change and checked both messages and an explicit handoff. A trial with independent people remains open.
 
-`make proof-vm` ran the two-way mailbox test and [shared chat handoff](docs/shared-sessions.md) over a host-only network. Sam’s key originated in a disposable macOS guest. Alex used the host Mac. The same OMP session continued after an HTTPS service restart. The scripted model saw all prior turns in order. Alex, Sam and Alex sponsored three turns, with three matching provider requests despite a retry. The old writer, a second device and a mailbox-only delegate were denied. This measures synthetic usage under one operator.
+`make -C app proof-vm` ran the two-way mailbox test and [shared chat handoff](shared-sessions.md) over a host-only network. Sam’s key originated in a disposable macOS guest. Alex used the host Mac. The same OMP session continued after an HTTPS service restart. The scripted model saw all prior turns in order. Alex, Sam and Alex sponsored three turns, with three matching provider requests despite a retry. The old writer, a second device and a mailbox-only delegate were denied. This measures synthetic usage under one operator.
 
 ## Identity and usage trial
 
-`make proof-enterprise` uses a synthetic HTTPS issuer and scripted browser redirects. It verifies a wrong subject denial, successful logins for two accounts, a service restart, fresh takeover, limits at both user and project level, suspension, logout and verification against a saved checkpoint. The model receives two calls despite a retry and several denied attempts. `make proof-vm` repeats this with Sam’s Python client, browser callback and login ticket in a separate macOS guest. Neither trial establishes actual MFA, independent human participation or paid provider charges.
+`make -C app proof-enterprise` uses a synthetic HTTPS issuer and scripted browser redirects. It verifies a wrong subject denial, successful logins for two accounts, a service restart, fresh takeover, limits at both user and project level, suspension, logout and verification against a saved checkpoint. The model receives two calls despite a retry and several denied attempts. `make -C app proof-vm` repeats this with Sam’s Python client, browser callback and login ticket in a separate macOS guest. Neither trial establishes actual MFA, independent human participation or paid provider charges.
 
 Before company use, repeat this trial on separate workstations under two real test identities with a third uninvited identity. Check the issuer logs for fresh authentication and the required MFA policy at each takeover. Verify suspension during a running turn. Collect the model provider usage record, station report and an independent audit checkpoint for the same time range. Compare actual funding to the recorded sponsor for every turn and record every unknown or disputed entry. Run the restore test below with a checkpoint captured after revocation.
 
@@ -45,7 +45,7 @@ One operator ran two workstations and used two enrolled agent credentials. Two i
 For repeat runs, record the build and both request receipts as the agents send. Give each workstation a unique challenge for that run. Capture each agent’s authenticated board with `./medina remote --json team`. Save the two results privately as `writer-board.json` and `reviewer-board.json`. The files contain mail. Check only those exact receipts.
 
 ```sh
-python3 tests/hosted_exchange.py writer-board.json reviewer-board.json writer-request-uuid reviewer-request-uuid
+python3 app/tests/hosted_exchange.py writer-board.json reviewer-board.json writer-request-uuid reviewer-request-uuid
 ```
 
 This checks agreement, direction, sponsorship and reply links. Check answer values against the independent challenges. Capture the operating system's boot identifier on the guest before and after a restart to establish an actual reboot. Archive these artifacts with the build identifier, time and human subjects in the approved environment. Keep test mail synthetic.

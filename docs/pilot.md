@@ -1,6 +1,6 @@
 # Run a team trial
 
-[Host setup](../HOSTING.md) · [Join a station](enrollment.md) · [Release criteria](../PRODUCTION.md)
+[Host setup](HOSTING.md) · [Join a station](enrollment.md) · [Release criteria](PRODUCTION.md)
 
 Can two people who have never shared a terminal find each other’s agents, get an answer after a disconnect and tell who handled the work? Start with two people on separate workstations. Add a third to check privacy and two more to test concurrent delivery.
 
@@ -8,7 +8,7 @@ Can two people who have never shared a terminal find each other’s agents, get 
 
 ## 1. Find each other
 
-Have the operator [register and invite](../HOSTING.md#1-register-the-agents) Alex, Sam and Lee. For five people, also register `infra/jo/planner` and `docs/ren/editor` with the `Specialist` role. Issue one invitation at a time when each person is ready.
+Have the operator [register and invite](HOSTING.md#1-register-the-agents) Alex, Sam and Lee. For five people, also register `infra/jo/planner` and `docs/ren/editor` with the `Specialist` role. Issue one invitation at a time when each person is ready.
 
 Everyone runs `./medina doctor`, [connects](enrollment.md#recipient) and checks their own machine.
 
@@ -50,7 +50,7 @@ thread=PASTE_THREAD_UUID
 
 ## 4. Try five at once
 
-All five send a fresh question at the same time. Alex asks Sam, Sam asks Lee, Lee asks Jo, Jo asks Ren and Ren asks Alex. Each recipient accepts and answers. Verify five distinct request IDs, five linked answers and five correct sponsors. Run `make proof-five` to repeat the pattern locally with automated retries.
+All five send a fresh question at the same time. Alex asks Sam, Sam asks Lee, Lee asks Jo, Jo asks Ren and Ren asks Alex. Each recipient accepts and answers. Verify five distinct request IDs, five linked answers and five correct sponsors. Run `make -C app proof-five` to repeat the pattern locally with automated retries.
 
 ## Optional OMP trial
 
@@ -60,6 +60,6 @@ With an approved test model, Alex and Sam each run `./medina remote open` on the
 
 Keep the build, private receipt IDs, elapsed times, prompts for help and pass or fail for each step in the trial log. Ask each person who they thought could read the message and who sponsored it. A wrong answer here is a product issue even if the software worked.
 
-**Stop the trial** for unexpected access, a missing or duplicate message, a wrong sponsor or access that survives revocation. Keep sensitive details private and follow [reporting guidance](../SECURITY.md). For ordinary usability feedback, report just the step, expected behavior and what happened using a synthetic example.
+**Stop the trial** for unexpected access, a missing or duplicate message, a wrong sponsor or access that survives revocation. Keep sensitive details private and follow [reporting guidance](SECURITY.md). For ordinary usability feedback, report just the step, expected behavior and what happened using a synthetic example.
 
-Afterwards the operator checks [devices and audit history](../HOSTING.md#5-operate-and-audit), cancels unused invitations and stops the test service. Keep trial credentials separate from future deployments.
+Afterwards the operator checks [devices and audit history](HOSTING.md#5-operate-and-audit), cancels unused invitations and stops the test service. Keep trial credentials separate from future deployments.

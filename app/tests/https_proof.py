@@ -60,7 +60,7 @@ class HostedProfiles(unittest.TestCase):
         )
         self.profiles = []
         for address, role in [(WRITER, "Writer"), (REVIEWER, "Reviewer"), (SCRIBE, "Scribe")]:
-            self.run_cli("./medina", "--state", str(self.state), "register", address, role)
+            self.run_cli("../medina", "--state", str(self.state), "register", address, role)
             person = address.split("/")[1]
             self.enroll(person, person)
 

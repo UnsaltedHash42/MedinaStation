@@ -60,7 +60,7 @@ def main() -> None:
     os.umask(0o077)
     parser = argparse.ArgumentParser(prog="medina", description=__doc__)
     parser.add_argument(
-        "--state", type=Path, default=os.environ.get("MEDINA_STATE", ROOT / ".pilot/station")
+        "--state", type=Path, default=os.environ.get("MEDINA_STATE", ROOT.parent / ".pilot/station")
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init", help="register two synthetic owners and projects")

@@ -2,7 +2,7 @@
 
 [All guides](README.md) · [Enable chat](#enable-hosted-chat) · [Take turns](#work-from-herdr-panes) · [Recover a failed turn](#what-happens-if-a-turn-fails)
 
-Use a shared session when the next person needs the conversation so far. Use a [review handoff](../HOSTING.md#4-exchange-work-and-transfer-a-review) when they only need to finish a request. A shared session starts fresh on the host. The selected agent supplies its owner and project. Its local OMP history, specialist prompt, shell, working tree and personal provider login stay on the workstation.
+Use a shared session when the next person needs the conversation so far. Use a [review handoff](HOSTING.md#4-exchange-work-and-transfer-a-review) when they only need to finish a request. A shared session starts fresh on the host. The selected agent supplies its owner and project. Its local OMP history, specialist prompt, shell, working tree and personal provider login stay on the workstation.
 
 ## What crosses the network
 
@@ -38,7 +38,7 @@ The host authenticates each API call with an enrolled workstation credential. It
 
 ## Try the handoff without a provider account
 
-Run `make proof-session` from the checkout with uv, OpenSSL and OMP on the host. It creates a temporary registry, uses real HTTPS and OMP, and serves scripted model replies on loopback. It checks the full sequence of user and assistant messages sent to the model after restart, compares the audit trail and verifies both sponsors’ usage. The example model reports 35 input and 3 output tokens per turn. Alex has two turns and Sam has one.
+Run `make -C app proof-session` from the checkout with uv, OpenSSL and OMP on the host. It creates a temporary registry, uses real HTTPS and OMP, and serves scripted model replies on loopback. It checks the full sequence of user and assistant messages sent to the model after restart, compares the audit trail and verifies both sponsors’ usage. The example model reports 35 input and 3 output tokens per turn. Alex has two turns and Sam has one.
 
 ## Enable hosted chat
 
@@ -71,7 +71,7 @@ chmod 600 "$chat/models.yml"
 ./medina demo --omp-home "$chat" --omp-model local/example-model
 ```
 
-For separate workstations, follow [host setup](../HOSTING.md) and append the same two flags to the `serve` command. Run `python3 remote.py` on each workstation in place of `./medina as NAME`. Each user keeps their own credential. The demo profiles share one OS account.
+For separate workstations, follow [host setup](HOSTING.md) and append the same two flags to the `serve` command. On each workstation replace `./medina as NAME` with `./medina remote` or use `python3 remote.py` with the [standalone client](enrollment.md#standalone-client). Each user keeps their own credential. The demo profiles share one OS account.
 
 ## Work from Herdr panes
 
@@ -125,8 +125,8 @@ Stop the single host before backing up the registry, Relay workspaces and privat
 
 ## Repeat on two workstations
 
-Use a disposable macOS Tart guest with the guest agent and Python 3.9+ installed. Start it with `--net-host`. Set `MEDINA_TEST_VM` to the running guest name and `MEDINA_TEST_HOST` to the Mac’s IPv4 address on that private bridge. From the checkout run `make proof-vm`. The test binds the HTTPS services to that address on ephemeral ports. It copies the client, scripted browser helper, public certificates and endpoint into a new temporary guest directory. The guest creates Sam’s key and returns its digest. The test removes the guest files on exit.
+Use a disposable macOS Tart guest with the guest agent and Python 3.9+ installed. Start it with `--net-host`. Set `MEDINA_TEST_VM` to the running guest name and `MEDINA_TEST_HOST` to the Mac’s IPv4 address on that private bridge. From the checkout run `make -C app proof-vm`. The test binds the HTTPS services to that address on ephemeral ports. It copies the client, scripted browser helper, public certificates and endpoint into a new temporary guest directory. The guest creates Sam’s key and returns its digest. The test removes the guest files on exit.
 
 This runs the two-way mailbox exchange, [live mail notifications](mail.md#listen-for-mail), hosted conversation handoff, [OIDC and usage trial](identity.md) and three [knowledge checks](knowledge.md). The synthetic browser receives a loopback callback on each workstation. Sam's client and a temporary Markdown page live in the guest. The notification test copies the locked Python WebSocket client into a temporary ZIP there. The guest needs no package install. Alex's OMP client, the host and the scripted providers stay on the Mac.
 
-The trials cover restart, stale writers, revocation, attribution, private answers in both directions, listening and disconnect, paused delivery and withdrawal. One operator controls both profiles. A trial with two independent people remains a [release gate](../PRODUCTION.md).
+The trials cover restart, stale writers, revocation, attribution, private answers in both directions, listening and disconnect, paused delivery and withdrawal. One operator controls both profiles. A trial with two independent people remains a [release gate](PRODUCTION.md).

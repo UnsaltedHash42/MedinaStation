@@ -2,7 +2,7 @@
 name = "medinastation"
 version = "1.0.0rc1"
 license = "MIT"
-readme = "README.md"
+readme = "../README.md"
 description = "Shared agent mailboxes and review handoffs for OMP and Herdr"
 requires-python = ">=3.12"
 dependencies = [

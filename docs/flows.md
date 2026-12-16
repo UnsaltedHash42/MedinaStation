@@ -6,7 +6,7 @@ An **agent** has a UUID, an owner and a project. A **session** is one OMP conver
 
 ## 1. Where the work runs
 
-Each person trusts their workstation OS with local files, OMP history and provider credentials. The host operator controls the registry and mail. A Herdr pane holds the local OMP process. The station extension calls the HTTPS client when OMP uses a mail tool. [Client](../remote.py) · [OMP extension](../station_extension.ts) · [Host setup](../HOSTING.md)
+Each person trusts their workstation OS with local files, OMP history and provider credentials. The host operator controls the registry and mail. A Herdr pane holds the local OMP process. The station extension calls the HTTPS client when OMP uses a mail tool. [Client](../app/remote.py) · [OMP extension](../app/station_extension.ts) · [Host setup](HOSTING.md)
 
 ```mermaid
 flowchart TB
@@ -28,9 +28,9 @@ flowchart TB
 
 ## 2. Enroll a person and open OMP
 
-The [invitation](enrollment.md) carries the station address, public certificate and a one-use credential. The workstation generates its own key and registers its SHA-256 digest. The PDF shows the [manual alternative](../HOSTING.md#manual-enrollment).
+The [invitation](enrollment.md) carries the station address, public certificate and a one-use credential. The workstation generates its own key and registers its SHA-256 digest. The PDF shows the [manual alternative](HOSTING.md#manual-enrollment).
 
-When you open OMP, its mail token works for the selected agent for up to eight hours. The host checks the device, sign-in and current grants on each call. [Client launch](../remote.py) · [Access rules](../access.py) · [API dispatch](../hosted.py)
+When you open OMP, its mail token works for the selected agent for up to eight hours. The host checks the device, sign-in and current grants on each call. [Client launch](../app/remote.py) · [Access rules](../app/access.py) · [API dispatch](../app/hosted.py)
 
 ```mermaid
 sequenceDiagram
@@ -56,7 +56,7 @@ sequenceDiagram
 
 ## 3. Ask a peer who is offline
 
-Alex and Sam work in different projects. The host stores the question immediately. Sam’s agent reads it on the next inbox check. If Alex loses the send receipt, retrying in the same session with the same key, recipient and question returns the original thread. [Request and reply logic](../station.py) · [Client commands](../remote.py)
+Alex and Sam work in different projects. The host stores the question immediately. Sam’s agent reads it on the next inbox check. If Alex loses the send receipt, retrying in the same session with the same key, recipient and question returns the original thread. [Request and reply logic](../app/station.py) · [Client commands](../app/remote.py)
 
 ```mermaid
 sequenceDiagram
@@ -112,7 +112,7 @@ Signals can arrive together or go missing. The workstation refreshes on connect 
 
 ## 5. Transfer an accepted review
 
-Sam owns the reviewer agent and has accepted a question. The grant gives Lee access to that agent’s entire mailbox for 24 hours. The handoff assigns one review. Lee acts under the reviewer’s address using Lee’s own credential and session. [Delegation and handoff](../access.py) · [Handoff checks](../tests/test_accounts.py)
+Sam owns the reviewer agent and has accepted a question. The grant gives Lee access to that agent’s entire mailbox for 24 hours. The handoff assigns one review. Lee acts under the reviewer’s address using Lee’s own credential and session. [Delegation and handoff](../app/access.py) · [Handoff checks](../app/tests/test_accounts.py)
 
 ```mermaid
 sequenceDiagram
@@ -142,7 +142,7 @@ sequenceDiagram
 
 ## 6. Recover an interrupted delivery
 
-SQLite stores the thread state, participants, sessions, sponsor and pending text. Relay stores the delivered messages and reply links. After each send, the host saves the message ID in SQLite and clears the pending text. If interrupted between commits, the next read or retry reconciles the pending operation using the same Relay key. [Delivery code](../station.py) · [Recovery tests](../tests/test_station.py)
+SQLite stores the thread state, participants, sessions, sponsor and pending text. Relay stores the delivered messages and reply links. After each send, the host saves the message ID in SQLite and clears the pending text. If interrupted between commits, the next read or retry reconciles the pending operation using the same Relay key. [Delivery code](../app/station.py) · [Recovery tests](../app/tests/test_station.py)
 
 ```mermaid
 flowchart TB
@@ -161,7 +161,7 @@ flowchart TB
 
 ## 7. Revoke access and reconstruct a review
 
-Revoking a device removes access through its OMP tokens. Disabling a person removes their keys and both incoming and outgoing grants. The host’s audit command returns ordered metadata. Acceptance records identify the sponsor. Local mailbox activity does not meter provider usage. The [shared chat report](shared-sessions.md#usage-and-recovery) covers only turns started on the host. [Offboarding](../access.py) · [Host audit](../hosted.py) · [Release limits](../PRODUCTION.md)
+Revoking a device removes access through its OMP tokens. Disabling a person removes their keys and both incoming and outgoing grants. The host’s audit command returns ordered metadata. Acceptance records identify the sponsor. Local mailbox activity does not meter provider usage. The [shared chat report](shared-sessions.md#usage-and-recovery) covers only turns started on the host. [Offboarding](../app/access.py) · [Host audit](../app/hosted.py) · [Release limits](PRODUCTION.md)
 
 ```mermaid
 flowchart TB

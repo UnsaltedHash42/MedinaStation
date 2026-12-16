@@ -62,7 +62,7 @@ Availability governs **new requests**. Treat a published note as a separate reso
 
 ## Proposed agent tools
 
-Expose a small set of typed operations through the [existing extension](../station_extension.ts). None can send or approve text directly. Resolve the acting person and agent from the authenticated connection. Never take the owner, role or project from model arguments.
+Expose a small set of typed operations through the [existing extension](../app/station_extension.ts). None can send or approve text directly. Resolve the acting person and agent from the authenticated connection. Never take the owner, role or project from model arguments.
 
 | Tool | Input | Result and next action |
 |---|---|---|

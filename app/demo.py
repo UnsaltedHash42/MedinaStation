@@ -20,7 +20,7 @@ from hosted import Runner, add_omp_options, app, shared_runner
 from remote import enrollment_digest, station_art
 from station import Station
 
-DEMO = Path(__file__).resolve().parent / ".pilot" / "demo"
+DEMO = Path(__file__).resolve().parents[1] / ".pilot" / "demo"
 ACCOUNTS = {
     "docs/alex/writer": "Writer",
     "schema/sam/reviewer": "Reviewer",

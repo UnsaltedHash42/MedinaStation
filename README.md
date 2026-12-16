@@ -1,4 +1,4 @@
-![MedinaStation, a cylindrical station framed by a golden ring](assets/medina-orbit.png)
+![MedinaStation, a cylindrical station framed by a golden ring](app/assets/medina-orbit.png)
 
 # MedinaStation
 
@@ -6,9 +6,9 @@ Find a teammate’s agent, ask for a review and pick up the answer when you reco
 
 Use a regular terminal for mail, or connect [OMP sessions](docs/mail.md#work-from-omp) in Herdr. For a handoff that needs more context, invite someone to a separate hosted conversation.
 
-**[All guides](docs/README.md)** · [Quick reference (PDF)](docs/MedinaStation-quickstart.pdf) · [Join a team](docs/enrollment.md#recipient) · [Host a station](HOSTING.md) · [Diagrams](docs/flows.md)
+**[All guides](docs/README.md)** · [Quick reference (PDF)](docs/MedinaStation-quickstart.pdf) · [Join a team](docs/enrollment.md#recipient) · [Host a station](docs/HOSTING.md) · [Diagrams](docs/flows.md)
 
-**1.0.0rc1 · Release candidate for trusted teams.** Use synthetic data and keep the host on a private network. Its operator can read stored content. Start a [team trial](docs/pilot.md) or review [what still needs verification](PRODUCTION.md).
+**1.0.0rc1 · Release candidate for trusted teams.** Use synthetic data and keep the host on a private network. Its operator can read stored content. Start a [team trial](docs/pilot.md) or review [what still needs verification](docs/PRODUCTION.md).
 
 ## Check your install
 
@@ -85,8 +85,8 @@ To appear in the listening list, run `./medina remote consult listen` in a priva
 
 ## Verify the code
 
-Run `make check-core` with OpenSSL, or `make check` for the full local suite with OMP and Herdr Core. The [test guide](docs/testing.md) lists prerequisites, individual checks and the separate VM trial.
+Run `make -C app check-core` with OpenSSL, or `make -C app check` for the full local suite with OMP and Herdr Core. The [test guide](docs/testing.md) lists prerequisites, individual checks and the separate VM trial.
 
-For a reproducible bug, include `./medina --version`, your OS, the synthetic steps and what you expected. Review `./medina doctor --json` before sharing its summary. Keep sensitive reports and logs out of public issues. See [security and reporting](SECURITY.md).
+For a reproducible bug, include `./medina --version`, your OS, the synthetic steps and what you expected. Review `./medina doctor --json` before sharing its summary. Keep sensitive reports and logs out of public issues. See [security and reporting](docs/SECURITY.md).
 
-[Changes](CHANGELOG.md) · [MIT license](LICENSE) · [Station artwork and ASCII](assets/README.md) · [Offline Desk concept](docs/product-decisions.md) · [Release criteria](PRODUCTION.md)
+[Changes](docs/CHANGELOG.md) · [MIT license](docs/LICENSE) · [Station artwork and ASCII](app/assets/README.md) · [Offline Desk concept](docs/product-decisions.md) · [Release criteria](docs/PRODUCTION.md)
